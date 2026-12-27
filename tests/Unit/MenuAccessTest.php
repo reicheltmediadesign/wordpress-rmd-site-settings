@@ -60,18 +60,7 @@ final class MenuAccessTest extends TestCase {
 	public function test_settings_parse_menu_roles(): void {
 		$this->assertSame( [], Settings::defaults()['menus']['roles'] );
 
-		$parsed = Settings::parse(
-			[
-				'menus' => [
-					'roles' => [
-						'editor' => 'write',
-						'author' => 'none',
-					],
-				],
-			],
-			null,
-			[ 'editor', 'author' ]
-		);
+		$parsed = Settings::parse( [ 'menus' => [ 'roles' => [ 'editor' => 'write', 'author' => 'none' ] ] ], null, [ 'editor', 'author' ] );
 		$this->assertSame( [ 'editor' => 'write' ], $parsed['menus']['roles'] );
 		$this->assertSame( $parsed, Settings::parse( $parsed ) );
 	}
