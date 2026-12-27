@@ -36,6 +36,7 @@ final class Plugin {
 		Modules\MenuManager::init();
 		Modules\AccessManager::init();
 		Modules\AppPasswords::init();
+		Modules\Reporter::init();
 
 		if ( is_admin() ) {
 			Modules\CommentCleanup::init();

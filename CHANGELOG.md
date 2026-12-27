@@ -5,6 +5,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Status report: sends a signed, technical report (versions of WordPress, PHP and the database, installed plugins and themes with versions and pending updates, Site Health counters, date of the last backup) to a monitoring endpoint once a day, a minute after updates and on demand. Active only if `wp-config.php` defines `RMD_SS_REPORT_URL` and `RMD_SS_REPORT_KEY`; without them nothing is sent. The Security tab shows the recipient, the result of the last report and a *Send report now* button.
+
 ## [0.6.1] – 2026-11-27
 
 ### Changed

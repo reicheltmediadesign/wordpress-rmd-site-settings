@@ -49,14 +49,15 @@ final class Updates {
 	}
 
 	/**
-	 * Rows for the overview. "slug" is the name to ask the WordPress.org
+	 * Rows for the overview. "id" is the plugin file or the theme's stylesheet
+	 * directory. "slug" is the name to ask the WordPress.org
 	 * directory for, null if the item has another update source. "known" says
 	 * whether any update source reported on the item; "release" is null until
 	 * the release dates were fetched.
 	 *
 	 * @return array{
-	 *     plugins: list<array{name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}>,
-	 *     themes: list<array{name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}>
+	 *     plugins: list<array{id: string, name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}>,
+	 *     themes: list<array{id: string, name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}>
 	 * }
 	 */
 	public static function items(): array {
@@ -78,6 +79,7 @@ final class Updates {
 			);
 
 			$plugins[] = [
+				'id'          => $file,
 				'name'        => (string) ( $data['Name'] ?? $file ),
 				'version'     => (string) ( $data['Version'] ?? '' ),
 				'active'      => is_plugin_active( $file ),
@@ -99,6 +101,7 @@ final class Updates {
 			$slug       = self::directory_slug( $stylesheet, (string) $theme->get( 'UpdateURI' ), $status['id'] );
 
 			$themes[] = [
+				'id'          => $stylesheet,
 				'name'        => (string) $theme->get( 'Name' ),
 				'version'     => (string) $theme->get( 'Version' ),
 				'active'      => in_array( $stylesheet, $active, true ),

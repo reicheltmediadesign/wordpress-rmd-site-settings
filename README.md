@@ -16,6 +16,7 @@ Basic WordPress site settings in one place, for administrators: disable comments
 - **Admin access for other roles** – give roles access to post types and to admin pages of plugins and the theme they cannot open otherwise, for example a theme options page for editors.
 - **Application passwords** – switch them off per role, see which users have application passwords (with role, creation date and last use) and delete selected ones or all of them.
 - **Update overview** – all installed plugins and themes with version, pending update, automatic updates and the date of their latest release, so abandoned plugins stand out.
+- **Status report** – optionally sends a signed, technical status report (versions, plugins, themes, pending updates) to a monitoring endpoint of the site's maintainer. Off unless set up in `wp-config.php`; the site only sends and cannot be queried from outside.
 
 ## Usage
 
@@ -98,7 +99,7 @@ Admin pages are listed as the admin menu looked for an administrator on their la
 
 ### Security
 
-The tab has two sections.
+The tab has three sections.
 
 **Application passwords**
 
@@ -125,9 +126,22 @@ Two tables, plugins and themes, with everything that is installed (inactive ones
 
 The dates in *Last updated* are not loaded automatically: click *Fetch release dates from WordPress.org*. They are stored until the next click.
 
+**Status report**
+
+For sites maintained by reichelt media.design. The report is sent once a day, a minute after plugin, theme or core updates and on *Send report now*. It has no setting in the admin area: it is active only if `wp-config.php` defines both constants, so neither the recipient nor the key can be changed from the admin area.
+
+| Constant | Description |
+| --- | --- |
+| `RMD_SS_REPORT_URL` | Address of the monitoring endpoint. Must start with `https://`. |
+| `RMD_SS_REPORT_KEY` | Key of this site as issued by the endpoint. Every report is signed with it (HMAC-SHA256); it is never sent itself. |
+
+The section shows the recipient, when the last report was sent and whether it was accepted, and when the next one is due. On a multisite network the main site reports.
+
+The report contains: site address, name and language; the versions of WordPress (and a pending core update), PHP (with memory limit and loaded extensions) and the database; whether `WP_DEBUG` is on and the site uses HTTPS; free disk space; every installed plugin and theme with version, active state, pending update and automatic updates; the *critical* and *recommended* counters of Site Health; the date of the last successful backup of RMD Backup WordPress. It contains no users, e-mail addresses, content, paths or keys. The site only sends: there is no endpoint on the site, and the recipient's answer is reduced to "accepted" or the reason for a rejection.
+
 ## Privacy
 
-The plugin stores its settings in the option `rmd_ss_settings` and the admin pages offered on the *Admin access* tab in `rmd_ss_admin_menu`; and the release dates shown on the *Security* tab in `rmd_ss_release_dates`. *Fetch release dates from WordPress.org* asks `api.wordpress.org` once per installed plugin and theme and sends its directory name, as the update check of WordPress does anyway; this happens only on that click. Apart from that the plugin sends no data anywhere. The support widget shows contact details and a logo that ship with the plugin; nothing is loaded from other servers. The only outgoing request is the update check, which reads `update.json` from the GitHub releases of this repository.
+The plugin stores its settings in the option `rmd_ss_settings` and the admin pages offered on the *Admin access* tab in `rmd_ss_admin_menu`; and the release dates shown on the *Security* tab in `rmd_ss_release_dates`. *Fetch release dates from WordPress.org* asks `api.wordpress.org` once per installed plugin and theme and sends its directory name, as the update check of WordPress does anyway; this happens only on that click. If the status report is set up in `wp-config.php` (see *Security*), the technical data listed there is sent to the address given in `RMD_SS_REPORT_URL`, and the result of the last attempt is stored in `rmd_ss_report_status`; without the two constants nothing is sent. Apart from that the plugin sends no data anywhere. The support widget shows contact details and a logo that ship with the plugin; nothing is loaded from other servers. The only other outgoing request is the update check, which reads `update.json` from the GitHub releases of this repository.
 
 ## Installation
 
