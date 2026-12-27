@@ -542,3 +542,245 @@ msgstr "Statusbericht gesendet."
 
 msgid "The status report could not be sent. See \"Status report\" below."
 msgstr "Der Statusbericht konnte nicht gesendet werden. Siehe „Statusbericht“ weiter unten."
+
+msgid "Overview"
+msgstr "Übersicht"
+
+msgid "Nothing to do: all checks of this overview are fine."
+msgstr "Nichts zu tun: Alle Prüfungen dieser Übersicht sind in Ordnung."
+
+msgid "%1$d to change, %2$d to check, %3$d fine."
+msgstr "%1$d zu ändern, %2$d zu prüfen, %3$d in Ordnung."
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "Check"
+msgstr "Prüfen"
+
+msgid "Fine"
+msgstr "In Ordnung"
+
+msgid "Security recommendations"
+msgstr "Sicherheitsempfehlungen"
+
+msgid "What should still be switched off or changed on this site. The overview only reads; follow the link in a row to change something."
+msgstr "Was auf dieser Website noch abgeschaltet oder geändert werden sollte. Die Übersicht liest nur; zum Ändern folgen Sie dem Link in der jeweiligen Zeile."
+
+msgid "Topic"
+msgstr "Thema"
+
+msgid "Current state"
+msgstr "Aktueller Stand"
+
+msgid "Recommendation"
+msgstr "Empfehlung"
+
+msgid "Open the tab"
+msgstr "Tab öffnen"
+
+msgid "This is set in wp-config.php."
+msgstr "Das wird in der wp-config.php festgelegt."
+
+msgid "Nothing to do."
+msgstr "Nichts zu tun."
+
+msgid "Everything is up to date."
+msgstr "Alles ist aktuell."
+
+msgid "%d update is pending."
+msgid_plural "%d updates are pending."
+msgstr[0] "%d Aktualisierung steht aus."
+msgstr[1] "%d Aktualisierungen stehen aus."
+
+msgid "Install the updates; outdated plugins are the most common way into a site."
+msgstr "Installieren Sie die Aktualisierungen; veraltete Plugins sind der häufigste Weg in eine Website."
+
+msgid "Open updates"
+msgstr "Aktualisierungen öffnen"
+
+msgid "Switched off by a must-use plugin or another plugin."
+msgstr "Durch ein Must-use-Plugin oder ein anderes Plugin abgeschaltet."
+
+msgid "Switched off."
+msgstr "Abgeschaltet."
+
+msgid "xmlrpc.php answers requests."
+msgstr "Die xmlrpc.php beantwortet Anfragen."
+
+msgid "Switch it off unless Jetpack or an app publishes via XML-RPC; it is a common target for password guessing."
+msgstr "Schalten Sie XML-RPC ab, sofern nicht Jetpack oder eine App darüber veröffentlicht; es ist ein häufiges Ziel für das Durchprobieren von Passwörtern."
+
+msgid "Switched off for the whole site."
+msgstr "Für die gesamte Website abgeschaltet."
+
+msgid "Switched off for all roles."
+msgstr "Für alle Rollen abgeschaltet."
+
+msgid "Allowed for %1$d roles, %2$d exist."
+msgstr "Für %1$d Rollen erlaubt, %2$d vorhanden."
+
+msgid "Nobody uses them: switch them off for all roles."
+msgstr "Niemand verwendet sie: Schalten Sie sie für alle Rollen ab."
+
+msgid "Check whether the existing ones are still needed, delete the rest and switch off the roles that need none."
+msgstr "Prüfen Sie, ob die vorhandenen noch gebraucht werden, löschen Sie die übrigen und schalten Sie die Rollen ab, die keine benötigen."
+
+msgid "File editor"
+msgstr "Datei-Editor"
+
+msgid "Plugin and theme files cannot be edited in the admin area."
+msgstr "Plugin- und Theme-Dateien lassen sich im Adminbereich nicht bearbeiten."
+
+msgid "Administrators can edit plugin and theme files in the admin area."
+msgstr "Administratoren können Plugin- und Theme-Dateien im Adminbereich bearbeiten."
+
+msgid "Define DISALLOW_FILE_EDIT as true, so a stolen login cannot change code."
+msgstr "Definieren Sie DISALLOW_FILE_EDIT als true, damit ein gestohlener Zugang keinen Code ändern kann."
+
+msgid "Debug mode"
+msgstr "Debug-Modus"
+
+msgid "WP_DEBUG is off."
+msgstr "WP_DEBUG ist aus."
+
+msgid "WP_DEBUG is on and errors are shown to visitors."
+msgstr "WP_DEBUG ist an und Fehler werden Besuchern angezeigt."
+
+msgid "WP_DEBUG is on, errors are not shown."
+msgstr "WP_DEBUG ist an, Fehler werden nicht angezeigt."
+
+msgid "Switch WP_DEBUG off on a live site; error messages reveal paths and plugin details."
+msgstr "Schalten Sie WP_DEBUG auf einer Live-Website aus; Fehlermeldungen verraten Pfade und Details zu Plugins."
+
+msgid "HTTPS"
+msgstr "HTTPS"
+
+msgid "The site address uses HTTPS."
+msgstr "Die Adresse der Website verwendet HTTPS."
+
+msgid "The site address does not use HTTPS."
+msgstr "Die Adresse der Website verwendet kein HTTPS."
+
+msgid "Set up a certificate and change the site address to https://; logins are sent unencrypted otherwise."
+msgstr "Richten Sie ein Zertifikat ein und stellen Sie die Adresse der Website auf https:// um; sonst werden Anmeldungen unverschlüsselt übertragen."
+
+msgid "Open general settings"
+msgstr "Allgemeine Einstellungen öffnen"
+
+msgid "PHP version"
+msgstr "PHP-Version"
+
+msgid "Switch the hosting to PHP %s or newer; this version no longer gets security fixes."
+msgstr "Stellen Sie das Hosting auf PHP %s oder neuer um; diese Version erhält keine Sicherheitskorrekturen mehr."
+
+msgid "Inactive plugins"
+msgstr "Inaktive Plugins"
+
+msgid "None."
+msgstr "Keine."
+
+msgid "%d plugin is installed but not active."
+msgid_plural "%d plugins are installed but not active."
+msgstr[0] "%d Plugin ist installiert, aber nicht aktiv."
+msgstr[1] "%d Plugins sind installiert, aber nicht aktiv."
+
+msgid "Delete what is not needed; the files of an inactive plugin can still be reached and attacked."
+msgstr "Löschen Sie, was nicht gebraucht wird; die Dateien eines inaktiven Plugins bleiben erreichbar und angreifbar."
+
+msgid "Open plugins"
+msgstr "Plugins öffnen"
+
+msgid "WordPress version"
+msgstr "WordPress-Version"
+
+msgid "Hidden in the page source and feeds."
+msgstr "Im Seitenquelltext und in Feeds verborgen."
+
+msgid "Visible in the page source and feeds."
+msgstr "Im Seitenquelltext und in Feeds sichtbar."
+
+msgid "Remove the generator tag."
+msgstr "Entfernen Sie das Generator-Tag."
+
+msgid "Switched off everywhere."
+msgstr "Überall abgeschaltet."
+
+msgid "Switched off for selected post types."
+msgstr "Für ausgewählte Inhaltstypen abgeschaltet."
+
+msgid "Comments follow the WordPress settings."
+msgstr "Kommentare folgen den WordPress-Einstellungen."
+
+msgid "If the site does not use comments, switch them off; open comment forms attract spam."
+msgstr "Wenn die Website keine Kommentare nutzt, schalten Sie sie ab; offene Kommentarformulare ziehen Spam an."
+
+msgid "Active."
+msgstr "Aktiv."
+
+msgid "Set up, but address or key are not valid."
+msgstr "Eingerichtet, aber Adresse oder Schlüssel sind ungültig."
+
+msgid "Not set up."
+msgstr "Nicht eingerichtet."
+
+msgid "Correct RMD_SS_REPORT_URL and RMD_SS_REPORT_KEY."
+msgstr "Korrigieren Sie RMD_SS_REPORT_URL und RMD_SS_REPORT_KEY."
+
+msgid "Without the report this site is missing in the maintenance overview."
+msgstr "Ohne den Bericht fehlt diese Website in der Wartungsübersicht."
+
+msgid "WordPress settings apply"
+msgstr "Es gelten die WordPress-Einstellungen"
+
+msgid "Switched off everywhere"
+msgstr "Überall abgeschaltet"
+
+msgid "Switched off for selected post types"
+msgstr "Für ausgewählte Inhaltstypen abgeschaltet"
+
+msgid "Switched off"
+msgstr "Abgeschaltet"
+
+msgid "%1$d of %2$d entries removed"
+msgstr "%1$d von %2$d Einträgen entfernt"
+
+msgid "Support widget %1$s, %2$d of 3 WordPress widgets hidden"
+msgstr "Support-Widget %1$s, %2$d von 3 WordPress-Widgets ausgeblendet"
+
+msgid "shown"
+msgstr "eingeblendet"
+
+msgid "hidden"
+msgstr "ausgeblendet"
+
+msgid "own footer text"
+msgstr "eigener Fußzeilentext"
+
+msgid "No additional role has access"
+msgstr "Keine weitere Rolle hat Zugriff"
+
+msgid "%d additional role has access"
+msgid_plural "%d additional roles have access"
+msgstr[0] "%d weitere Rolle hat Zugriff"
+msgstr[1] "%d weitere Rollen haben Zugriff"
+
+msgid "Nothing granted"
+msgstr "Nichts freigegeben"
+
+msgid "%d post type or admin page granted to further roles"
+msgid_plural "%d post types or admin pages granted to further roles"
+msgstr[0] "%d Inhaltstyp oder Adminseite für weitere Rollen freigegeben"
+msgstr[1] "%d Inhaltstypen oder Adminseiten für weitere Rollen freigegeben"
+
+msgid "Application passwords off for %1$d roles, status report %2$s"
+msgstr "Anwendungspasswörter für %1$d Rollen aus, Statusbericht %2$s"
+
+msgid "active"
+msgstr "aktiv"
+
+msgid "not set up"
+msgstr "nicht eingerichtet"
+
+msgid "Settings at a glance"
+msgstr "Einstellungen auf einen Blick"
