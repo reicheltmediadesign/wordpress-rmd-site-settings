@@ -5,6 +5,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] – 2026-12-27
+
 ### Added
 
 - Overview tab, shown first: security recommendations (pending updates, XML-RPC, application passwords, file editor, `WP_DEBUG`, HTTPS, PHP version, inactive plugins, generator tag, comments, status report) with the current state and a link to the setting, and the settings of all tabs at a glance.
