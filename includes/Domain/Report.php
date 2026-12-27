@@ -35,6 +35,11 @@ final class Report {
 
 	private const MESSAGE_MAX = 200;
 
+	/** Site Health results worth reporting; "good" ones are left out. */
+	private const HEALTH_STATUSES = [ 'critical', 'recommended' ];
+
+	private const HEALTH_ISSUES_MAX = 100;
+
 	/**
 	 * Splits the value of RMD_SS_REPORT_KEY ("<site id>.<secret>").
 	 *
@@ -143,6 +148,8 @@ final class Report {
 			'health'       => [
 				'critical'    => self::count( $health['critical'] ?? null ),
 				'recommended' => self::count( $health['recommended'] ?? null ),
+				'checked_at'  => self::count( $health['checked_at'] ?? null ),
+				'issues'      => self::parse_health( [ 'issues' => $health['issues'] ?? null ] )['issues'],
 			],
 			'backup'       => [
 				'last_success' => self::count( $backup['last_success'] ?? null ),
@@ -166,6 +173,52 @@ final class Report {
 		return [
 			'critical'    => self::count( $data['critical'] ?? null ),
 			'recommended' => self::count( $data['recommended'] ?? null ),
+		];
+	}
+
+	/**
+	 * One result of a Site Health test (as passed through the filter
+	 * "site_status_test_result") reduced to what the report carries: which
+	 * test, its headline and how serious it is. Null for passed tests.
+	 *
+	 * @param mixed $result Result of a test.
+	 * @return array{test: string, label: string, status: string}|null
+	 */
+	public static function health_issue( $result ): ?array {
+		if ( ! is_array( $result ) || ! in_array( $result['status'] ?? null, self::HEALTH_STATUSES, true ) ) {
+			return null;
+		}
+		$label = isset( $result['label'] ) && is_string( $result['label'] ) ? self::line( $result['label'], 200 ) : '';
+		$test  = isset( $result['test'] ) && is_string( $result['test'] ) ? self::line( $result['test'], 80 ) : '';
+		if ( '' === $label && '' === $test ) {
+			return null;
+		}
+		return [
+			'test'   => $test,
+			'label'  => '' !== $label ? $label : $test,
+			'status' => $result['status'],
+		];
+	}
+
+	/**
+	 * Reads the stored findings of the last Site Health check (option
+	 * "rmd_ss_health_issues").
+	 *
+	 * @param mixed $raw Raw option value.
+	 * @return array{time: int, issues: list<array{test: string, label: string, status: string}>}
+	 */
+	public static function parse_health( $raw ): array {
+		$raw    = is_array( $raw ) ? $raw : [];
+		$issues = [];
+		foreach ( is_array( $raw['issues'] ?? null ) ? $raw['issues'] : [] as $entry ) {
+			$issue = self::health_issue( $entry );
+			if ( null !== $issue && count( $issues ) < self::HEALTH_ISSUES_MAX ) {
+				$issues[] = $issue;
+			}
+		}
+		return [
+			'time'   => isset( $raw['time'] ) && is_int( $raw['time'] ) && $raw['time'] > 0 ? $raw['time'] : 0,
+			'issues' => $issues,
 		];
 	}
 
@@ -257,6 +310,14 @@ final class Report {
 			$items[] = $item;
 		}
 		return $items;
+	}
+
+	/**
+	 * Plain single-line text without markup, cut to $max bytes.
+	 */
+	private static function line( string $value, int $max ): string {
+		$value = trim( (string) preg_replace( '/\s+/', ' ', strip_tags( $value ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- The domain layer is free of WordPress.
+		return function_exists( 'mb_strcut' ) ? mb_strcut( $value, 0, $max, 'UTF-8' ) : substr( $value, 0, $max );
 	}
 
 	/**
