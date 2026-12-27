@@ -48,7 +48,15 @@ final class UpdateStatusTest extends TestCase {
 			'themes'  => [],
 		];
 		$this->assertSame( $empty, UpdateStatus::parse( null ) );
-		$this->assertSame( $empty, UpdateStatus::parse( [ 'checked' => 'now', 'plugins' => 'x' ] ) );
+		$this->assertSame(
+			$empty,
+			UpdateStatus::parse(
+				[
+					'checked' => 'now',
+					'plugins' => 'x',
+				]
+			)
+		);
 	}
 
 	public function test_stored_entries_are_validated(): void {
@@ -56,16 +64,41 @@ final class UpdateStatusTest extends TestCase {
 			[
 				'checked' => 1700000000,
 				'plugins' => [
-					'polylang'  => [ 'state' => 'found', 'date' => 1690000000 ],
-					'gone'      => [ 'state' => 'closed', 'date' => 1690000000 ],
-					'private'   => [ 'state' => 'missing', 'date' => 0 ],
-					'no-date'   => [ 'state' => 'found', 'date' => 0 ],
-					'bad-state' => [ 'state' => 'maybe', 'date' => 1 ],
-					'bad-date'  => [ 'state' => 'found', 'date' => '1690000000' ],
-					0           => [ 'state' => 'found', 'date' => 1 ],
+					'polylang'  => [
+						'state' => 'found',
+						'date'  => 1690000000,
+					],
+					'gone'      => [
+						'state' => 'closed',
+						'date'  => 1690000000,
+					],
+					'private'   => [
+						'state' => 'missing',
+						'date'  => 0,
+					],
+					'no-date'   => [
+						'state' => 'found',
+						'date'  => 0,
+					],
+					'bad-state' => [
+						'state' => 'maybe',
+						'date'  => 1,
+					],
+					'bad-date'  => [
+						'state' => 'found',
+						'date'  => '1690000000',
+					],
+					0           => [
+						'state' => 'found',
+						'date'  => 1,
+					],
 				],
 				'themes'  => [
-					'twentytwentyfive' => [ 'state' => 'found', 'date' => 1695000000, 'extra' => 1 ],
+					'twentytwentyfive' => [
+						'state' => 'found',
+						'date'  => 1695000000,
+						'extra' => 1,
+					],
 				],
 			]
 		);
@@ -73,13 +106,30 @@ final class UpdateStatusTest extends TestCase {
 		$this->assertSame( 1700000000, $parsed['checked'] );
 		$this->assertSame(
 			[
-				'polylang' => [ 'state' => 'found', 'date' => 1690000000 ],
-				'gone'     => [ 'state' => 'closed', 'date' => 0 ],
-				'private'  => [ 'state' => 'missing', 'date' => 0 ],
+				'polylang' => [
+					'state' => 'found',
+					'date'  => 1690000000,
+				],
+				'gone'     => [
+					'state' => 'closed',
+					'date'  => 0,
+				],
+				'private'  => [
+					'state' => 'missing',
+					'date'  => 0,
+				],
 			],
 			$parsed['plugins']
 		);
-		$this->assertSame( [ 'twentytwentyfive' => [ 'state' => 'found', 'date' => 1695000000 ] ], $parsed['themes'] );
+		$this->assertSame(
+			[
+				'twentytwentyfive' => [
+					'state' => 'found',
+					'date'  => 1695000000,
+				],
+			],
+			$parsed['themes']
+		);
 		$this->assertSame( $parsed, UpdateStatus::parse( $parsed ) );
 	}
 }

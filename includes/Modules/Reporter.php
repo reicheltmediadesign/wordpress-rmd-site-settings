@@ -53,6 +53,8 @@ final class Reporter {
 		add_action( self::HOOK, [ self::class, 'send' ] );
 		add_action( self::HEALTH_HOOK, [ self::class, 'check_health' ] );
 		add_action( 'upgrader_process_complete', [ self::class, 'after_update' ], 20, 0 );
+		// A changed backup schedule should reach the overview without waiting a day.
+		add_action( 'update_option_rmd_bwp_profiles', [ self::class, 'after_update' ], 20, 0 );
 		add_action( 'admin_post_' . self::ACTION, [ self::class, 'handle' ] );
 	}
 
@@ -161,6 +163,31 @@ final class Reporter {
 		if ( ! wp_next_scheduled( self::HOOK, [ Report::TRIGGER_UPDATE ] ) ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::HOOK, [ Report::TRIGGER_UPDATE ] );
 		}
+	}
+
+	/**
+	 * Schedule and last runs of RMD Backup WordPress, read from its options
+	 * and its planned events; empty without that plugin.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function backup(): array {
+		$stored = get_option( 'rmd_bwp_profiles' );
+		$runs   = get_option( 'rmd_bwp_runs' );
+		$next   = [];
+		foreach ( is_array( $stored ) ? $stored : [] as $profile ) {
+			if ( is_array( $profile ) && isset( $profile['id'] ) && is_string( $profile['id'] ) ) {
+				$planned = wp_next_scheduled( 'rmd_bwp_scheduled', [ $profile['id'] ] );
+				if ( false !== $planned ) {
+					$next[ $profile['id'] ] = (int) $planned;
+				}
+			}
+		}
+		return [
+			'last_success' => Report::last_backup( $runs ),
+			'timezone'     => wp_timezone_string(),
+			'profiles'     => Report::backup_profiles( $stored, $runs, $next ),
+		];
 	}
 
 	/**
@@ -304,9 +331,7 @@ final class Reporter {
 			'plugins' => $items['plugins'],
 			'themes'  => $items['themes'],
 			'health'  => self::health(),
-			'backup'  => [
-				'last_success' => Report::last_backup( get_option( 'rmd_bwp_runs' ) ),
-			],
+			'backup'  => self::backup(),
 			'agent'   => [
 				'version' => RMD_SS_VERSION,
 			],

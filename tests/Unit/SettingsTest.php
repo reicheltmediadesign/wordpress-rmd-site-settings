@@ -15,7 +15,15 @@ final class SettingsTest extends TestCase {
 	public function test_invalid_input_gives_defaults(): void {
 		$this->assertSame( Settings::defaults(), Settings::parse( null ) );
 		$this->assertSame( Settings::defaults(), Settings::parse( 'garbage' ) );
-		$this->assertSame( Settings::defaults(), Settings::parse( [ 'comments' => 'x', 'head' => [ 'emoji' => 'yes' ] ] ) );
+		$this->assertSame(
+			Settings::defaults(),
+			Settings::parse(
+				[
+					'comments' => 'x',
+					'head'     => [ 'emoji' => 'yes' ],
+				]
+			)
+		);
 	}
 
 	public function test_form_values_are_converted(): void {
@@ -55,7 +63,15 @@ final class SettingsTest extends TestCase {
 	}
 
 	public function test_unknown_keys_are_dropped(): void {
-		$parsed = Settings::parse( [ 'other' => [ 'x' => 1 ], 'xmlrpc' => [ 'disable' => true, 'extra' => 1 ] ] );
+		$parsed = Settings::parse(
+			[
+				'other'  => [ 'x' => 1 ],
+				'xmlrpc' => [
+					'disable' => true,
+					'extra'   => 1,
+				],
+			]
+		);
 		$this->assertSame( [ 'disable' => true ], $parsed['xmlrpc'] );
 		$this->assertArrayNotHasKey( 'other', $parsed );
 	}

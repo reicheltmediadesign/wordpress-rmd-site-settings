@@ -165,6 +165,105 @@ final class ReportTest extends TestCase {
 		$this->assertNull( Report::last_backup( [ 'broken' ] ) );
 	}
 
+	public function test_backup_profiles_carry_schedule_and_last_run_only(): void {
+		$profiles = [
+			[
+				'id'               => 'full',
+				'name'             => "Full <b>backup</b>\n",
+				'schedule'         => 'daily',
+				'time'             => '03:00',
+				'weekday'          => 1,
+				'monthday'         => 31,
+				'parts'            => [ 'database', 'uploads', 'secret' ],
+				'remote'           => true,
+				'notify_email'     => 'someone@example.com',
+				'exclude_patterns' => [ '/private/' ],
+			],
+			[
+				'id'       => 'files',
+				'name'     => '',
+				'schedule' => 'yearly',
+				'time'     => '25:00',
+			],
+			[ 'id' => 'Not Valid' ],
+			'broken',
+		];
+		$runs     = [
+			[
+				'id'       => 'r3',
+				'profile'  => 'full',
+				'status'   => 'warning',
+				'started'  => 1000,
+				'finished' => 1600,
+				'size'     => 5000,
+				'archive'  => 'x.zip',
+				'message'  => 'secret',
+			],
+			[
+				'id'       => 'r2',
+				'profile'  => 'full',
+				'status'   => 'success',
+				'started'  => 10,
+				'finished' => 20,
+			],
+			[
+				'id'      => 'r1',
+				'profile' => 'files',
+				'status'  => 'nonsense',
+			],
+		];
+
+		$list = Report::backup_profiles(
+			$profiles,
+			$runs,
+			[
+				'full'  => 9000,
+				'files' => 'soon',
+			]
+		);
+
+		$this->assertCount( 2, $list );
+		$this->assertSame(
+			[
+				'id'       => 'full',
+				'name'     => 'Full backup',
+				'schedule' => 'daily',
+				'time'     => '03:00',
+				'weekday'  => 1,
+				'monthday' => null,
+				'parts'    => [ 'database', 'uploads' ],
+				'remote'   => true,
+				'next'     => 9000,
+				'last'     => [
+					'status'   => 'warning',
+					'started'  => 1000,
+					'finished' => 1600,
+					'size'     => 5000,
+				],
+			],
+			$list[0]
+		);
+		$this->assertSame( 'files', $list[1]['name'] );
+		$this->assertSame( 'manual', $list[1]['schedule'] );
+		$this->assertNull( $list[1]['time'] );
+		$this->assertNull( $list[1]['next'] );
+		$this->assertNull( $list[1]['last'] );
+
+		$this->assertSame( [], Report::backup_profiles( false, false ) );
+		$payload = Report::payload(
+			[
+				'backup' => [
+					'timezone' => 'Europe/Berlin',
+					'profiles' => $list,
+				],
+			],
+			1,
+			'cron'
+		);
+		$this->assertSame( 'Europe/Berlin', $payload['backup']['timezone'] );
+		$this->assertSame( 'full', $payload['backup']['profiles'][0]['id'] );
+	}
+
 	public function test_health_findings_keep_headline_and_status_only(): void {
 		$this->assertSame(
 			[
@@ -182,7 +281,15 @@ final class ReportTest extends TestCase {
 				]
 			)
 		);
-		$this->assertNull( Report::health_issue( [ 'test' => 'php_version', 'label' => 'Fine', 'status' => 'good' ] ) );
+		$this->assertNull(
+			Report::health_issue(
+				[
+					'test'   => 'php_version',
+					'label'  => 'Fine',
+					'status' => 'good',
+				]
+			)
+		);
 		$this->assertNull( Report::health_issue( [ 'status' => 'critical' ] ) );
 		$this->assertNull( Report::health_issue( 'broken' ) );
 
@@ -190,15 +297,29 @@ final class ReportTest extends TestCase {
 			[
 				'time'   => 1766650000,
 				'issues' => [
-					[ 'test' => 'a', 'label' => 'A', 'status' => 'recommended' ],
-					[ 'test' => 'b', 'label' => 'B', 'status' => 'good' ],
+					[
+						'test'   => 'a',
+						'label'  => 'A',
+						'status' => 'recommended',
+					],
+					[
+						'test'   => 'b',
+						'label'  => 'B',
+						'status' => 'good',
+					],
 					'broken',
 				],
 			]
 		);
 		$this->assertSame( 1766650000, $stored['time'] );
 		$this->assertCount( 1, $stored['issues'] );
-		$this->assertSame( [ 'time' => 0, 'issues' => [] ], Report::parse_health( false ) );
+		$this->assertSame(
+			[
+				'time'   => 0,
+				'issues' => [],
+			],
+			Report::parse_health( false )
+		);
 
 		$payload = Report::payload(
 			[
@@ -231,7 +352,21 @@ final class ReportTest extends TestCase {
 
 		$this->assertSame( $status, Report::parse_status( $status ) );
 		$this->assertNull( Report::parse_status( false ) );
-		$this->assertNull( Report::parse_status( [ 'time' => 0, 'result' => 'ok' ] ) );
-		$this->assertNull( Report::parse_status( [ 'time' => 5, 'result' => '<b>' ] ) );
+		$this->assertNull(
+			Report::parse_status(
+				[
+					'time'   => 0,
+					'result' => 'ok',
+				]
+			)
+		);
+		$this->assertNull(
+			Report::parse_status(
+				[
+					'time'   => 5,
+					'result' => '<b>',
+				]
+			)
+		);
 	}
 }

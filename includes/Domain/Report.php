@@ -21,6 +21,12 @@ final class Report {
 	public const TRIGGER_MANUAL = 'manual';
 	public const TRIGGERS       = [ self::TRIGGER_CRON, self::TRIGGER_UPDATE, self::TRIGGER_MANUAL ];
 
+	/** Values of RMD Backup WordPress this report understands. */
+	private const BACKUP_SCHEDULES    = [ 'manual', 'hourly', 'daily', 'weekly', 'monthly' ];
+	private const BACKUP_PARTS        = [ 'database', 'core', 'config', 'plugins', 'themes', 'uploads', 'content' ];
+	private const BACKUP_STATUSES     = [ 'success', 'warning', 'error', 'cancelled', 'skipped' ];
+	private const MAX_BACKUP_PROFILES = 20;
+
 	/** Accepted by the endpoint. */
 	public const RESULT_OK = 'ok';
 
@@ -153,6 +159,8 @@ final class Report {
 			],
 			'backup'       => [
 				'last_success' => self::count( $backup['last_success'] ?? null ),
+				'timezone'     => self::text( $backup['timezone'] ?? null ),
+				'profiles'     => isset( $backup['profiles'] ) && is_array( $backup['profiles'] ) ? array_values( $backup['profiles'] ) : [],
 			],
 			'agent'        => [
 				'version' => self::text( $agent['version'] ?? null ),
@@ -235,6 +243,73 @@ final class Report {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * The backup profiles of RMD Backup WordPress with their schedule and last
+	 * run. Reads that plugin's options defensively and takes only what the
+	 * overview of start times needs: no recipients, no exclude patterns, no
+	 * archive names, no messages.
+	 *
+	 * @param mixed           $profiles Option "rmd_bwp_profiles".
+	 * @param mixed           $runs     Option "rmd_bwp_runs", newest first.
+	 * @param array<int|string, mixed> $next Time of the next planned run by profile id.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function backup_profiles( $profiles, $runs, array $next = [] ): array {
+		$list = [];
+		foreach ( is_array( $profiles ) ? $profiles : [] as $profile ) {
+			if ( count( $list ) >= self::MAX_BACKUP_PROFILES ) {
+				break;
+			}
+			$id = is_array( $profile ) && isset( $profile['id'] ) && is_string( $profile['id'] ) ? $profile['id'] : '';
+			if ( ! preg_match( '/^[a-z0-9-]{1,40}$/', $id ) ) {
+				continue;
+			}
+			$schedule = $profile['schedule'] ?? null;
+			$time     = $profile['time'] ?? null;
+			$name     = isset( $profile['name'] ) && is_string( $profile['name'] ) ? self::line( $profile['name'], 100 ) : '';
+			$list[]   = [
+				'id'       => $id,
+				'name'     => '' !== $name ? $name : $id,
+				'schedule' => in_array( $schedule, self::BACKUP_SCHEDULES, true ) ? $schedule : 'manual',
+				'time'     => is_string( $time ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $time ) ? $time : null,
+				'weekday'  => self::range( $profile['weekday'] ?? null, 1, 7 ),
+				'monthday' => self::range( $profile['monthday'] ?? null, 1, 28 ),
+				'parts'    => array_values( array_intersect( self::BACKUP_PARTS, is_array( $profile['parts'] ?? null ) ? $profile['parts'] : [] ) ),
+				'remote'   => ! empty( $profile['remote'] ),
+				'next'     => self::count( $next[ $id ] ?? null ),
+				'last'     => self::last_run( $runs, $id ),
+			];
+		}
+		return $list;
+	}
+
+	/**
+	 * @param mixed $runs Option "rmd_bwp_runs", newest first.
+	 * @return array{status: string, started: int|null, finished: int|null, size: int|null}|null
+	 */
+	private static function last_run( $runs, string $profile_id ): ?array {
+		foreach ( is_array( $runs ) ? $runs : [] as $run ) {
+			if ( ! is_array( $run ) || ( $run['profile'] ?? null ) !== $profile_id || ! in_array( $run['status'] ?? null, self::BACKUP_STATUSES, true ) ) {
+				continue;
+			}
+			$number = static fn( $value ): ?int => is_numeric( $value ) && (int) $value > 0 ? (int) $value : null;
+			return [
+				'status'   => $run['status'],
+				'started'  => $number( $run['started'] ?? null ),
+				'finished' => $number( $run['finished'] ?? null ),
+				'size'     => $number( $run['size'] ?? null ),
+			];
+		}
+		return null;
+	}
+
+	/**
+	 * @param mixed $value Raw value.
+	 */
+	private static function range( $value, int $min, int $max ): ?int {
+		return is_numeric( $value ) && (int) $value >= $min && (int) $value <= $max ? (int) $value : null;
 	}
 
 	/**
