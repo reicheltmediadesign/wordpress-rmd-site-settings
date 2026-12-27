@@ -5,6 +5,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.2] – 2026-12-27
+
 ### Added
 
 - Status report: the backup profiles of RMD Backup WordPress with their schedule (interval, time, time zone, next planned run, parts, remote copy) and the status, duration and size of each profile's last run. A report is also sent a minute after the profiles were saved.
