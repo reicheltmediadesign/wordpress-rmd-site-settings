@@ -1,6 +1,7 @@
 <?php
 /**
- * Settings → Site settings: one tab per module, saved with the Settings API.
+ * Settings → Site settings: an overview (Admin\Overview) and one tab per
+ * module, saved with the Settings API.
  *
  * @package RMD\SiteSettings
  */
@@ -90,6 +91,7 @@ final class SettingsPage {
 	 */
 	private static function tabs(): array {
 		return [
+			'overview' => __( 'Overview', 'rmd-site-settings' ),
 			'comments' => __( 'Comments', 'rmd-site-settings' ),
 			'xmlrpc'   => __( 'XML-RPC', 'rmd-site-settings' ),
 			'head'     => __( 'Page head', 'rmd-site-settings' ),
@@ -102,7 +104,7 @@ final class SettingsPage {
 
 	private static function current_tab(): string {
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Navigation only.
-		return array_key_exists( $tab, self::tabs() ) ? $tab : 'comments';
+		return array_key_exists( $tab, self::tabs() ) ? $tab : 'overview';
 	}
 
 	public static function render(): void {
@@ -126,6 +128,12 @@ final class SettingsPage {
 			);
 		}
 		echo '</nav>';
+
+		if ( 'overview' === $tab ) {
+			Overview::render();
+			echo '</div>';
+			return;
+		}
 
 		echo '<form method="post" action="options.php">';
 		settings_fields( Settings::GROUP );

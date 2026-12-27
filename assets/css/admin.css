@@ -22,6 +22,9 @@
  *   .rmd-ss-app-passwords-off  status of a password that is not accepted at the moment
  *   .rmd-ss-updates            table of installed plugins or themes (Security tab)
  *   .rmd-ss-updates-form       form with the button that fetches the release dates
+ *   .rmd-ss-overview           table of the overview tab (.rmd-ss-overview-settings: settings at a glance)
+ *   .rmd-ss-overview-summary   line above the recommendations (-ok, -hint, -action)
+ *   .rmd-ss-level              badge of a recommendation (-action, -hint, -ok)
  *   .rmd-ss-warn               value that needs attention (pending update, closed plugin)
  *   .rmd-ss-age                badge with the days since the latest release
  *   .rmd-ss-age-fresh          … up to 30 days (green)
@@ -194,4 +197,73 @@
 .rmd-ss .rmd-ss-age-stale {
 	background: #facfd2;
 	color: #8a2424;
+}
+
+/* Overview tab */
+
+.rmd-ss .rmd-ss-overview-summary {
+	max-width: 1100px;
+	margin: 16px 0 8px;
+	padding: 10px 14px;
+	border-left: 4px solid #00a32a;
+	background: #fff;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.rmd-ss .rmd-ss-overview-summary-hint {
+	border-left-color: #dba617;
+}
+
+.rmd-ss .rmd-ss-overview-summary-action {
+	border-left-color: #d63638;
+}
+
+.rmd-ss .rmd-ss-overview {
+	max-width: 1100px;
+	margin: 8px 0 24px;
+}
+
+.rmd-ss .rmd-ss-overview th,
+.rmd-ss .rmd-ss-overview td {
+	padding: 10px 12px;
+	vertical-align: top;
+}
+
+.rmd-ss .rmd-ss-overview tbody th {
+	width: 170px;
+	font-weight: 600;
+}
+
+.rmd-ss .rmd-ss-overview td:first-child {
+	width: 80px;
+}
+
+.rmd-ss .rmd-ss-overview-settings {
+	max-width: 760px;
+}
+
+.rmd-ss .rmd-ss-level {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 9px;
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.rmd-ss .rmd-ss-level-action {
+	background: #facfd2;
+	color: #691c1c;
+}
+
+.rmd-ss .rmd-ss-level-hint {
+	background: #f5e6ab;
+	color: #4f3a00;
+}
+
+.rmd-ss .rmd-ss-level-ok {
+	background: #b8e6bf;
+	color: #003008;
 }

@@ -4,6 +4,7 @@ Basic WordPress site settings in one place, for administrators: disable comments
 
 ## Features
 
+- **Overview** – the start tab lists security recommendations for the site (what should still be switched off or changed, with a link to the setting) and shows the settings of all tabs at a glance.
 - **Comments** – disable everywhere or for selected post types. Removes comment forms, trackbacks and pingbacks; in "everywhere" mode also the Comments menu, the discussion settings, comment feeds, the `X-Pingback` header, the comments REST endpoint, the comment XML-RPC methods, the Recent Comments widget, comment blocks and the comment parts of the dashboard.
 - **Keep existing comments** – optionally keep showing approved comments (and the Comments menu for moderation) while no new comments can be written.
 - **Delete comments** – remove existing comments permanently: all, by post type or spam only. Comment counts are recalculated per post.
@@ -20,11 +21,27 @@ Basic WordPress site settings in one place, for administrators: disable comments
 
 ## Usage
 
-Go to **Settings → Site settings**. Each tab is saved on its own. Only users with the `manage_options` capability (administrators) can open the page.
+Go to **Settings → Site settings**. The page opens with the **Overview** tab; each of the other tabs is saved on its own. Only users with the `manage_options` capability (administrators) can open the page.
 
 The delete tool is at the bottom of the **Comments** tab. Choose what to delete, tick the confirmation and click *Delete comments*. Make a backup first – deleted comments cannot be restored.
 
 ## Settings
+
+### Overview
+
+Read-only start page with two tables.
+
+**Security recommendations** lists what should still be switched off or changed, the urgent rows first. Each row shows the current state, a recommendation and a link to the place where it is changed. The checks: pending updates, XML-RPC, application passwords, the file editor of the admin area (`DISALLOW_FILE_EDIT`), `WP_DEBUG`, HTTPS, the PHP version (8.2 or newer), inactive plugins, the WordPress version in the page source, comments and the status report.
+
+| Status | Meaning |
+| --- | --- |
+| Change | Should be changed. |
+| Check | Worth a look; depends on how the site is used. |
+| Fine | Nothing to do. |
+
+**Settings at a glance** shows the current state of every other tab in one line.
+
+The overview reads stored values only and sends nothing.
 
 ### Comments
 
