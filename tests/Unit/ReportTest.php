@@ -165,6 +165,56 @@ final class ReportTest extends TestCase {
 		$this->assertNull( Report::last_backup( [ 'broken' ] ) );
 	}
 
+	public function test_health_findings_keep_headline_and_status_only(): void {
+		$this->assertSame(
+			[
+				'test'   => 'https_status',
+				'label'  => 'Your website does not use HTTPS',
+				'status' => 'critical',
+			],
+			Report::health_issue(
+				[
+					'test'        => 'https_status',
+					'label'       => "Your website does <b>not</b> use\n HTTPS",
+					'status'      => 'critical',
+					'description' => '<p>Long text</p>',
+					'actions'     => '<a href="#">Fix</a>',
+				]
+			)
+		);
+		$this->assertNull( Report::health_issue( [ 'test' => 'php_version', 'label' => 'Fine', 'status' => 'good' ] ) );
+		$this->assertNull( Report::health_issue( [ 'status' => 'critical' ] ) );
+		$this->assertNull( Report::health_issue( 'broken' ) );
+
+		$stored = Report::parse_health(
+			[
+				'time'   => 1766650000,
+				'issues' => [
+					[ 'test' => 'a', 'label' => 'A', 'status' => 'recommended' ],
+					[ 'test' => 'b', 'label' => 'B', 'status' => 'good' ],
+					'broken',
+				],
+			]
+		);
+		$this->assertSame( 1766650000, $stored['time'] );
+		$this->assertCount( 1, $stored['issues'] );
+		$this->assertSame( [ 'time' => 0, 'issues' => [] ], Report::parse_health( false ) );
+
+		$payload = Report::payload(
+			[
+				'health' => [
+					'critical'   => 1,
+					'checked_at' => 1766650000,
+					'issues'     => $stored['issues'],
+				],
+			],
+			1766650000,
+			'cron'
+		);
+		$this->assertSame( 1766650000, $payload['health']['checked_at'] );
+		$this->assertSame( 'a', $payload['health']['issues'][0]['test'] );
+	}
+
 	public function test_answers_are_reduced_to_known_words(): void {
 		$this->assertSame( 'ok', Report::result( 200, "ok\n" ) );
 		$this->assertSame( 'forbidden', Report::result( 403, "forbidden\n" ) );

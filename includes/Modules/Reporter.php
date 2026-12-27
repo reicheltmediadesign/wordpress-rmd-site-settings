@@ -4,6 +4,11 @@
  * minute after updates and on demand
  * (admin-post.php?action=rmd_ss_send_report_now).
  *
+ * The Site Health findings in the report come from an own daily event that
+ * lets WordPress run its scheduled check a few minutes before the report and
+ * remembers which tests did not pass. It is a separate event because the
+ * check can take a while: if it fails, the report still goes out.
+ *
  * The module has no switch in the settings. It works only when wp-config.php
  * defines RMD_SS_REPORT_URL and RMD_SS_REPORT_KEY, so neither the address nor
  * the key can be changed from the admin area. It only ever sends: there is no
@@ -26,6 +31,12 @@ final class Reporter {
 	public const ACTION = 'rmd_ss_send_report_now';
 	public const OPTION = 'rmd_ss_report_status';
 
+	public const HEALTH_HOOK   = 'rmd_ss_check_health';
+	public const HEALTH_OPTION = 'rmd_ss_health_issues';
+
+	/** Seconds between the Site Health check and the daily report. */
+	private const HEALTH_LEAD = 600;
+
 	public const STATE_OFF     = 'off';
 	public const STATE_INVALID = 'invalid';
 	public const STATE_READY   = 'ready';
@@ -40,6 +51,7 @@ final class Reporter {
 			return;
 		}
 		add_action( self::HOOK, [ self::class, 'send' ] );
+		add_action( self::HEALTH_HOOK, [ self::class, 'check_health' ] );
 		add_action( 'upgrader_process_complete', [ self::class, 'after_update' ], 20, 0 );
 		add_action( 'admin_post_' . self::ACTION, [ self::class, 'handle' ] );
 	}
@@ -78,20 +90,67 @@ final class Reporter {
 
 	public static function schedule(): void {
 		$scheduled = self::next_run() > 0;
+		$health    = (int) wp_next_scheduled( self::HEALTH_HOOK );
 		if ( self::STATE_READY !== self::state() ) {
-			if ( $scheduled ) {
+			if ( $scheduled || $health > 0 ) {
 				self::unschedule();
 			}
 			return;
 		}
 		if ( ! $scheduled ) {
 			// Not at once and not at the same minute on every site.
-			wp_schedule_event( time() + wp_rand( 60, HOUR_IN_SECONDS ), 'daily', self::HOOK, [ Report::TRIGGER_CRON ] );
+			wp_schedule_event( time() + self::HEALTH_LEAD + wp_rand( 60, HOUR_IN_SECONDS ), 'daily', self::HOOK, [ Report::TRIGGER_CRON ] );
+		}
+		if ( 0 === $health ) {
+			wp_schedule_event( max( time() + 30, self::next_run() - self::HEALTH_LEAD ), 'daily', self::HEALTH_HOOK );
 		}
 	}
 
 	public static function unschedule(): void {
 		wp_unschedule_hook( self::HOOK );
+		wp_unschedule_hook( self::HEALTH_HOOK );
+	}
+
+	/**
+	 * Lets WordPress run its scheduled Site Health check (which also refreshes
+	 * the counters) and stores the tests that did not pass. Only the headline
+	 * of a test is kept, not its description.
+	 */
+	public static function check_health(): void {
+		if ( ! class_exists( 'WP_Site_Health' ) ) {
+			return;
+		}
+		$issues  = [];
+		$collect = static function ( $result ) use ( &$issues ) {
+			$issue = Report::health_issue( $result );
+			if ( null !== $issue ) {
+				$issues[] = $issue;
+			}
+			return $result;
+		};
+
+		add_filter( 'site_status_test_result', $collect, PHP_INT_MAX );
+		try {
+			\WP_Site_Health::get_instance()->wp_cron_scheduled_check();
+		} catch ( \Throwable $e ) {
+			// A broken test of another plugin must not hide the others: report it as a finding.
+			$issues[] = [
+				'test'   => 'rmd_ss_check_failed',
+				'label'  => 'Site Health check stopped: ' . $e->getMessage(),
+				'status' => 'recommended',
+			];
+		} finally {
+			remove_filter( 'site_status_test_result', $collect, PHP_INT_MAX );
+		}
+
+		update_option(
+			self::HEALTH_OPTION,
+			[
+				'time'   => time(),
+				'issues' => $issues,
+			],
+			false
+		);
 	}
 
 	/**
@@ -149,6 +208,10 @@ final class Reporter {
 		}
 		check_admin_referer( self::ACTION );
 
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 120 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- The Site Health check makes loopback requests and can take longer than the default limit.
+		}
+		self::check_health();
 		$status = self::send( Report::TRIGGER_MANUAL );
 		wp_safe_redirect(
 			SettingsPage::url(
@@ -166,6 +229,22 @@ final class Reporter {
 	 */
 	private static function key(): ?array {
 		return defined( 'RMD_SS_REPORT_KEY' ) ? Report::parse_key( constant( 'RMD_SS_REPORT_KEY' ) ) : null;
+	}
+
+	/**
+	 * Counters of WordPress and the findings of the last own check.
+	 *
+	 * @return array{critical: ?int, recommended: ?int, checked_at: ?int, issues: list<array{test: string, label: string, status: string}>}
+	 */
+	private static function health(): array {
+		$stored = Report::parse_health( get_option( self::HEALTH_OPTION ) );
+		$counts = Report::health_counts( get_transient( 'health-check-site-status-result' ) );
+		return [
+			'critical'    => $counts['critical'],
+			'recommended' => $counts['recommended'],
+			'checked_at'  => $stored['time'] > 0 ? $stored['time'] : null,
+			'issues'      => $stored['issues'],
+		];
 	}
 
 	/**
@@ -224,7 +303,7 @@ final class Reporter {
 			],
 			'plugins' => $items['plugins'],
 			'themes'  => $items['themes'],
-			'health'  => Report::health_counts( get_transient( 'health-check-site-status-result' ) ),
+			'health'  => self::health(),
 			'backup'  => [
 				'last_success' => Report::last_backup( get_option( 'rmd_bwp_runs' ) ),
 			],

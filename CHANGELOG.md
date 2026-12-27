@@ -5,6 +5,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Status report: besides the Site Health counters the report now names the tests that did not pass (test, headline, critical or recommended). WordPress' scheduled Site Health check runs in an own daily event ten minutes before the report and on *Send report now*; the findings are stored in `rmd_ss_health_issues`.
+
 ## [0.7.0] – 2026-12-27
 
 ### Added
