@@ -1,0 +1,187 @@
+<?php
+/**
+ * @package RMD\SiteSettings
+ */
+
+declare(strict_types=1);
+
+namespace RMD\SiteSettings\Tests\Unit;
+
+use PHPUnit\Framework\TestCase;
+use RMD\SiteSettings\Domain\Report;
+
+final class ReportTest extends TestCase {
+
+	private const KEY = '0123456789abcdef.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_';
+
+	public function test_key_is_split_and_anything_else_refused(): void {
+		$this->assertSame(
+			[
+				'site'   => '0123456789abcdef',
+				'secret' => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-_',
+			],
+			Report::parse_key( self::KEY )
+		);
+		$this->assertNull( Report::parse_key( '' ) );
+		$this->assertNull( Report::parse_key( null ) );
+		$this->assertNull( Report::parse_key( '0123456789abcdef.short' ) );
+		$this->assertNull( Report::parse_key( self::KEY . "\n" ) );
+		$this->assertNull( Report::parse_key( strtoupper( self::KEY ) ) );
+	}
+
+	public function test_endpoint_must_be_https_except_for_a_local_test(): void {
+		$this->assertSame( 'https://monitor.example/ingest.php', Report::parse_endpoint( 'https://monitor.example/ingest.php' ) );
+		$this->assertSame( 'http://127.0.0.1:8791/ingest.php', Report::parse_endpoint( 'http://127.0.0.1:8791/ingest.php' ) );
+		$this->assertSame( 'http://localhost/ingest.php', Report::parse_endpoint( 'http://localhost/ingest.php' ) );
+		$this->assertNull( Report::parse_endpoint( 'http://monitor.example/ingest.php' ) );
+		$this->assertNull( Report::parse_endpoint( 'https://user:pass@monitor.example/' ) );
+		$this->assertNull( Report::parse_endpoint( 'ftp://monitor.example/' ) );
+		$this->assertNull( Report::parse_endpoint( "https://monitor.example/\r\nX-Injected: 1" ) );
+		$this->assertNull( Report::parse_endpoint( 'monitor.example' ) );
+		$this->assertNull( Report::parse_endpoint( [] ) );
+	}
+
+	public function test_signature_matches_the_documented_format(): void {
+		$body     = '{"v":1}';
+		$expected = hash_hmac( 'sha256', "rmd-report-v1\n0123456789abcdef\n1766650000\n" . str_repeat( 'a', 32 ) . "\n" . hash( 'sha256', $body ), 'secret' );
+
+		$this->assertSame( $expected, Report::sign( 'secret', '0123456789abcdef', '1766650000', str_repeat( 'a', 32 ), $body ) );
+
+		$headers = Report::headers( (array) Report::parse_key( self::KEY ), $body, 1766650000, str_repeat( 'a', 32 ) );
+		$this->assertSame( '0123456789abcdef', $headers['X-RMD-Site'] );
+		$this->assertSame( '1766650000', $headers['X-RMD-Timestamp'] );
+		$this->assertSame( 64, strlen( $headers['X-RMD-Signature'] ) );
+	}
+
+	public function test_payload_contains_only_the_known_fields(): void {
+		$payload = Report::payload(
+			[
+				'site'    => [
+					'url'         => 'https://example.test',
+					'name'        => 'Example',
+					'admin_email' => 'admin@example.test',
+				],
+				'wp'      => [
+					'version' => '6.9',
+					'update'  => null,
+					'debug'   => false,
+				],
+				'php'     => [
+					'version'    => '8.3.1',
+					'extensions' => [ 'curl', 7, 'json' ],
+				],
+				'server'  => [
+					'https'     => true,
+					'disk_free' => 1234.0,
+				],
+				'plugins' => [
+					[
+						'id'          => 'akismet/akismet.php',
+						'name'        => 'Akismet',
+						'version'     => '5.3',
+						'active'      => true,
+						'known'       => true,
+						'new_version' => '5.4',
+						'auto_update' => false,
+						'slug'        => 'akismet',
+						'release'     => null,
+					],
+					[ 'name' => 'No id' ],
+				],
+				'themes'  => [
+					[
+						'id'          => 'child',
+						'name'        => 'Child',
+						'version'     => '1.0',
+						'active'      => true,
+						'new_version' => '',
+						'parent'      => 'parent',
+					],
+				],
+				'users'   => [ 'admin' ],
+			],
+			1766650000,
+			'nonsense'
+		);
+
+		$this->assertSame( 1, $payload['v'] );
+		$this->assertSame( 'cron', $payload['trigger'] );
+		$this->assertArrayNotHasKey( 'users', $payload );
+		$this->assertArrayNotHasKey( 'admin_email', $payload['site'] );
+		$this->assertSame( [ 'curl', 'json' ], $payload['php']['extensions'] );
+		$this->assertSame( 1234, $payload['server']['disk_free'] );
+		$this->assertCount( 1, $payload['plugins'] );
+		$this->assertSame(
+			[
+				'file'        => 'akismet/akismet.php',
+				'name'        => 'Akismet',
+				'version'     => '5.3',
+				'active'      => true,
+				'update'      => '5.4',
+				'auto_update' => false,
+			],
+			$payload['plugins'][0]
+		);
+		$this->assertNull( $payload['themes'][0]['update'] );
+		$this->assertSame( 'parent', $payload['themes'][0]['parent'] );
+		$this->assertNull( $payload['backup']['last_success'] );
+	}
+
+	public function test_health_counters_and_last_backup_are_read_defensively(): void {
+		$this->assertSame(
+			[
+				'critical'    => 1,
+				'recommended' => 4,
+			],
+			Report::health_counts( '{"good":12,"recommended":4,"critical":1}' )
+		);
+		$this->assertSame(
+			[
+				'critical'    => null,
+				'recommended' => null,
+			],
+			Report::health_counts( false )
+		);
+
+		$runs = [
+			[
+				'id'       => 'c',
+				'status'   => 'error',
+				'finished' => 300,
+			],
+			[
+				'id'       => 'b',
+				'status'   => 'success',
+				'finished' => 200,
+			],
+			[
+				'id'       => 'a',
+				'status'   => 'success',
+				'finished' => 100,
+			],
+		];
+		$this->assertSame( 200, Report::last_backup( $runs ) );
+		$this->assertNull( Report::last_backup( false ) );
+		$this->assertNull( Report::last_backup( [ 'broken' ] ) );
+	}
+
+	public function test_answers_are_reduced_to_known_words(): void {
+		$this->assertSame( 'ok', Report::result( 200, "ok\n" ) );
+		$this->assertSame( 'forbidden', Report::result( 403, "forbidden\n" ) );
+		$this->assertSame( 'clock_skew', Report::result( 409, 'clock_skew' ) );
+		$this->assertSame( 'rejected', Report::result( 200, '<html>Login</html>' ) );
+		$this->assertSame( 'rejected', Report::result( 500, 'ok' ) );
+		$this->assertSame( 'rejected', Report::result( 404, '<script>alert(1)</script>' ) );
+	}
+
+	public function test_stored_status_is_parsed_strictly(): void {
+		$status = Report::status( 1766650000, 'error', 0, "cURL error 28:\ntimed out" . str_repeat( 'x', 300 ) );
+		$this->assertStringStartsWith( 'cURL error 28: timed out', $status['message'] );
+		$this->assertSame( 200, strlen( $status['message'] ) );
+
+		$this->assertSame( $status, Report::parse_status( $status ) );
+		$this->assertNull( Report::parse_status( false ) );
+		$this->assertNull( Report::parse_status( [ 'time' => 0, 'result' => 'ok' ] ) );
+		$this->assertNull( Report::parse_status( [ 'time' => 5, 'result' => '<b>' ] ) );
+	}
+}

@@ -9,6 +9,7 @@ namespace RMD\SiteSettings\Admin;
 
 use RMD\SiteSettings\Domain\AdminAccess;
 use RMD\SiteSettings\Domain\MenuAccess;
+use RMD\SiteSettings\Domain\Report;
 use RMD\SiteSettings\Domain\Settings as SettingsData;
 use RMD\SiteSettings\Domain\UpdateStatus;
 use RMD\SiteSettings\Modules\AccessManager;
@@ -16,6 +17,7 @@ use RMD\SiteSettings\Modules\AppPasswords;
 use RMD\SiteSettings\Modules\CommentCleanup;
 use RMD\SiteSettings\Modules\Comments;
 use RMD\SiteSettings\Modules\MenuManager;
+use RMD\SiteSettings\Modules\Reporter;
 use RMD\SiteSettings\Modules\Updates;
 use RMD\SiteSettings\Modules\Xmlrpc;
 use RMD\SiteSettings\Plugin;
@@ -153,6 +155,7 @@ final class SettingsPage {
 		} elseif ( 'security' === $tab ) {
 			self::render_app_password_list();
 			self::render_updates();
+			self::render_report();
 		}
 
 		echo '</div>';
@@ -189,6 +192,8 @@ final class SettingsPage {
 			'app_delete_failed'  => [ 'error', __( 'Not all application passwords could be deleted. Check the list below.', 'rmd-site-settings' ) ],
 			'releases_refreshed' => [ 'success', __( 'Release dates fetched from WordPress.org.', 'rmd-site-settings' ) ],
 			'releases_partial'   => [ 'warning', __( 'Not all release dates could be fetched from WordPress.org. Please try again later.', 'rmd-site-settings' ) ],
+			'report_sent'        => [ 'success', __( 'Status report sent.', 'rmd-site-settings' ) ],
+			'report_failed'      => [ 'error', __( 'The status report could not be sent. See "Status report" below.', 'rmd-site-settings' ) ],
 		];
 		if ( isset( $messages[ $notice ] ) ) {
 			printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', esc_attr( $messages[ $notice ][0] ), esc_html( $messages[ $notice ][1] ) );
@@ -579,8 +584,72 @@ final class SettingsPage {
 		echo '</p></form>';
 	}
 
+	private static function render_report(): void {
+		echo '<hr><h2>' . esc_html__( 'Status report', 'rmd-site-settings' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Sends a technical status report to reichelt media.design once a day and after updates: the versions of WordPress, PHP and the database, the installed plugins and themes with their versions and pending updates, the Site Health counters and the date of the last backup. No users, e-mail addresses or content are sent, and nothing on this site can be queried or changed from outside.', 'rmd-site-settings' ) . '</p>';
+
+		$state = Reporter::state();
+		if ( Reporter::STATE_READY !== $state ) {
+			echo '<p>' . esc_html(
+				Reporter::STATE_INVALID === $state
+					? __( 'Not active: RMD_SS_REPORT_URL or RMD_SS_REPORT_KEY in wp-config.php is missing or not valid. The address must start with https://.', 'rmd-site-settings' )
+					: __( 'Not active: reports are sent only if wp-config.php defines the constants RMD_SS_REPORT_URL and RMD_SS_REPORT_KEY.', 'rmd-site-settings' )
+			) . '</p>';
+			return;
+		}
+
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$status = Reporter::status();
+		$next   = Reporter::next_run();
+
+		echo '<table class="form-table" role="presentation"><tbody>';
+		self::row_start( __( 'Recipient', 'rmd-site-settings' ) );
+		echo '<code>' . esc_html( (string) wp_parse_url( (string) Reporter::endpoint(), PHP_URL_HOST ) ) . '</code>';
+		self::row_end();
+		self::row_start( __( 'Last report', 'rmd-site-settings' ) );
+		if ( null === $status ) {
+			esc_html_e( 'Nothing sent yet.', 'rmd-site-settings' );
+		} else {
+			echo esc_html( (string) wp_date( $format, $status['time'] ) . ': ' . self::report_result( $status ) );
+		}
+		self::row_end();
+		self::row_start( __( 'Next report', 'rmd-site-settings' ) );
+		echo esc_html( $next > 0 ? (string) wp_date( $format, $next ) : __( 'Not planned yet.', 'rmd-site-settings' ) );
+		self::row_end();
+		echo '</tbody></table>';
+
+		printf( '<form method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) );
+		printf( '<input type="hidden" name="action" value="%s">', esc_attr( Reporter::ACTION ) );
+		wp_nonce_field( Reporter::ACTION );
+		echo '<p class="submit">';
+		submit_button( __( 'Send report now', 'rmd-site-settings' ), 'secondary', 'submit', false );
+		echo '</p></form>';
+	}
+
 	/**
-	 * @param list<array{name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}> $rows As returned by Updates::items().
+	 * @param array{time: int, result: string, http: int, message: string} $status As returned by Reporter::status().
+	 */
+	private static function report_result( array $status ): string {
+		switch ( $status['result'] ) {
+			case Report::RESULT_OK:
+				return __( 'accepted.', 'rmd-site-settings' );
+			case Report::RESULT_ERROR:
+				/* translators: %s: error message */
+				return sprintf( __( 'the recipient could not be reached (%s).', 'rmd-site-settings' ), $status['message'] );
+			case 'forbidden':
+				return __( 'rejected, the key is not valid for this recipient.', 'rmd-site-settings' );
+			case 'clock_skew':
+				return __( 'rejected, the clock of this server is off by more than a few minutes.', 'rmd-site-settings' );
+			case 'throttled':
+				return __( 'rejected, too many reports in a short time. Try again later.', 'rmd-site-settings' );
+			default:
+				/* translators: %d: HTTP status code */
+				return sprintf( __( 'rejected (HTTP status %d).', 'rmd-site-settings' ), $status['http'] );
+		}
+	}
+
+	/**
+	 * @param list<array{id: string, name: string, version: string, active: bool, known: bool, new_version: string, auto_update: bool, slug: ?string, release: ?array{state: string, date: int}}> $rows As returned by Updates::items().
 	 */
 	private static function updates_table( string $title, array $rows, string $date_format ): void {
 		echo '<h3>' . esc_html( $title ) . '</h3>';

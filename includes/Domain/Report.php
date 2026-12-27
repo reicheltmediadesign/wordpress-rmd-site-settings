@@ -1,0 +1,278 @@
+<?php
+/**
+ * The status report sent to the monitoring endpoint: key and address from
+ * wp-config.php, the signature of a request and the shape of the payload
+ * (version 1). The receiving side is the separate project rmd-site-monitor;
+ * both must agree on sign() and payload().
+ *
+ * @package RMD\SiteSettings
+ */
+
+declare(strict_types=1);
+
+namespace RMD\SiteSettings\Domain;
+
+final class Report {
+
+	public const VERSION = 1;
+
+	public const TRIGGER_CRON   = 'cron';
+	public const TRIGGER_UPDATE = 'update';
+	public const TRIGGER_MANUAL = 'manual';
+	public const TRIGGERS       = [ self::TRIGGER_CRON, self::TRIGGER_UPDATE, self::TRIGGER_MANUAL ];
+
+	/** Accepted by the endpoint. */
+	public const RESULT_OK = 'ok';
+
+	/** The endpoint could not be reached at all. */
+	public const RESULT_ERROR = 'error';
+
+	/** Answered, but with nothing this plugin knows. */
+	public const RESULT_REJECTED = 'rejected';
+
+	/** Answers of the endpoint that are stored as they are. */
+	private const KNOWN_ANSWERS = [ self::RESULT_OK, 'bad_request', 'forbidden', 'clock_skew', 'too_large', 'invalid_payload', 'throttled' ];
+
+	private const MESSAGE_MAX = 200;
+
+	/**
+	 * Splits the value of RMD_SS_REPORT_KEY ("<site id>.<secret>").
+	 *
+	 * @param mixed $raw Value of the constant.
+	 * @return array{site: string, secret: string}|null Null when it is not a key.
+	 */
+	public static function parse_key( $raw ): ?array {
+		if ( ! is_string( $raw ) || 1 !== preg_match( '/^([a-f0-9]{16})\.([A-Za-z0-9_-]{43})$/D', $raw, $match ) ) {
+			return null;
+		}
+		return [
+			'site'   => $match[1],
+			'secret' => $match[2],
+		];
+	}
+
+	/**
+	 * Checks the value of RMD_SS_REPORT_URL. Reports only travel over HTTPS;
+	 * plain HTTP is accepted for a local test endpoint alone.
+	 *
+	 * @param mixed $raw Value of the constant.
+	 */
+	public static function parse_endpoint( $raw ): ?string {
+		if ( ! is_string( $raw ) || strlen( $raw ) > 300 || 1 === preg_match( '/[\x00-\x20\x7F]/', $raw ) ) {
+			return null;
+		}
+		$parts  = parse_url( $raw ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- The domain layer is free of WordPress.
+		$scheme = is_array( $parts ) ? strtolower( (string) ( $parts['scheme'] ?? '' ) ) : '';
+		$host   = is_array( $parts ) ? strtolower( (string) ( $parts['host'] ?? '' ) ) : '';
+		if ( '' === $host || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return null;
+		}
+		if ( 'https' === $scheme || ( 'http' === $scheme && in_array( $host, [ 'localhost', '127.0.0.1' ], true ) ) ) {
+			return $raw;
+		}
+		return null;
+	}
+
+	public static function sign( string $secret, string $site, string $timestamp, string $nonce, string $body ): string {
+		return hash_hmac( 'sha256', implode( "\n", [ 'rmd-report-v1', $site, $timestamp, $nonce, hash( 'sha256', $body ) ] ), $secret );
+	}
+
+	/**
+	 * @param array{site: string, secret: string} $key   As returned by parse_key().
+	 * @param string                              $nonce 32 hex characters, new for every request.
+	 * @return array<string, string>
+	 */
+	public static function headers( array $key, string $body, int $timestamp, string $nonce ): array {
+		return [
+			'Content-Type'    => 'application/json',
+			'X-RMD-Site'      => $key['site'],
+			'X-RMD-Timestamp' => (string) $timestamp,
+			'X-RMD-Nonce'     => $nonce,
+			'X-RMD-Signature' => self::sign( $key['secret'], $key['site'], (string) $timestamp, $nonce, $body ),
+		];
+	}
+
+	/**
+	 * Builds the payload from what Modules\Reporter collected. Only the keys
+	 * named here leave the site.
+	 *
+	 * @param array<string, mixed> $facts Sections site, wp, php, db, server, health, backup, agent and the rows of Modules\Updates::items() as plugins and themes.
+	 * @return array<string, mixed>
+	 */
+	public static function payload( array $facts, int $now, string $trigger ): array {
+		$section = static fn( string $key ): array => isset( $facts[ $key ] ) && is_array( $facts[ $key ] ) ? $facts[ $key ] : [];
+		$site    = $section( 'site' );
+		$wp      = $section( 'wp' );
+		$php     = $section( 'php' );
+		$db      = $section( 'db' );
+		$server  = $section( 'server' );
+		$health  = $section( 'health' );
+		$backup  = $section( 'backup' );
+		$agent   = $section( 'agent' );
+
+		return [
+			'v'            => self::VERSION,
+			'generated_at' => $now,
+			'trigger'      => in_array( $trigger, self::TRIGGERS, true ) ? $trigger : self::TRIGGER_CRON,
+			'site'         => [
+				'url'       => self::text( $site['url'] ?? null ),
+				'name'      => self::text( $site['name'] ?? null ),
+				'multisite' => ! empty( $site['multisite'] ),
+				'language'  => self::text( $site['language'] ?? null ),
+			],
+			'wp'           => [
+				'version' => self::text( $wp['version'] ?? null ),
+				'update'  => self::text( $wp['update'] ?? null ),
+				'debug'   => ! empty( $wp['debug'] ),
+			],
+			'php'          => [
+				'version'      => self::text( $php['version'] ?? null ),
+				'memory_limit' => self::text( $php['memory_limit'] ?? null ),
+				'extensions'   => array_values( array_filter( (array) ( $php['extensions'] ?? [] ), 'is_string' ) ),
+			],
+			'db'           => [
+				'type'    => self::text( $db['type'] ?? null ),
+				'version' => self::text( $db['version'] ?? null ),
+			],
+			'server'       => [
+				'https'     => ! empty( $server['https'] ),
+				'disk_free' => self::count( $server['disk_free'] ?? null ),
+			],
+			'plugins'      => self::items( $section( 'plugins' ), 'file' ),
+			'themes'       => self::items( $section( 'themes' ), 'slug' ),
+			'health'       => [
+				'critical'    => self::count( $health['critical'] ?? null ),
+				'recommended' => self::count( $health['recommended'] ?? null ),
+			],
+			'backup'       => [
+				'last_success' => self::count( $backup['last_success'] ?? null ),
+			],
+			'agent'        => [
+				'version' => self::text( $agent['version'] ?? null ),
+			],
+		];
+	}
+
+	/**
+	 * Counters of the stored Site Health result (transient
+	 * "health-check-site-status-result", a JSON object).
+	 *
+	 * @param mixed $raw Value of the transient.
+	 * @return array{critical: ?int, recommended: ?int}
+	 */
+	public static function health_counts( $raw ): array {
+		$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		$data = is_array( $data ) ? $data : [];
+		return [
+			'critical'    => self::count( $data['critical'] ?? null ),
+			'recommended' => self::count( $data['recommended'] ?? null ),
+		];
+	}
+
+	/**
+	 * End of the latest successful run in the history of RMD Backup WordPress
+	 * (option "rmd_bwp_runs", newest first); null without that plugin.
+	 *
+	 * @param mixed $runs Value of the option.
+	 */
+	public static function last_backup( $runs ): ?int {
+		foreach ( is_array( $runs ) ? $runs : [] as $run ) {
+			if ( is_array( $run ) && 'success' === ( $run['status'] ?? null ) && isset( $run['finished'] ) && is_numeric( $run['finished'] ) && (int) $run['finished'] > 0 ) {
+				return (int) $run['finished'];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * What to remember about an answer of the endpoint. Its body is never
+	 * stored, only one of the known words.
+	 */
+	public static function result( int $http, string $body ): string {
+		$word = trim( substr( $body, 0, 40 ) );
+		if ( 200 === $http ) {
+			return self::RESULT_OK === $word ? self::RESULT_OK : self::RESULT_REJECTED;
+		}
+		return self::RESULT_OK !== $word && in_array( $word, self::KNOWN_ANSWERS, true ) ? $word : self::RESULT_REJECTED;
+	}
+
+	/**
+	 * @return array{time: int, result: string, http: int, message: string}
+	 */
+	public static function status( int $time, string $result, int $http = 0, string $message = '' ): array {
+		$message = trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', ' ', $message ) );
+		return [
+			'time'    => max( 0, $time ),
+			'result'  => $result,
+			'http'    => max( 0, $http ),
+			'message' => substr( $message, 0, self::MESSAGE_MAX ),
+		];
+	}
+
+	/**
+	 * Reads the stored result of the last attempt (option "rmd_ss_report_status").
+	 *
+	 * @param mixed $raw Raw option value.
+	 * @return array{time: int, result: string, http: int, message: string}|null Null when nothing was sent yet.
+	 */
+	public static function parse_status( $raw ): ?array {
+		if ( ! is_array( $raw ) || ! isset( $raw['time'], $raw['result'] ) || ! is_int( $raw['time'] ) || $raw['time'] <= 0 ) {
+			return null;
+		}
+		$results = array_merge( self::KNOWN_ANSWERS, [ self::RESULT_ERROR, self::RESULT_REJECTED ] );
+		if ( ! in_array( $raw['result'], $results, true ) ) {
+			return null;
+		}
+		return self::status(
+			$raw['time'],
+			$raw['result'],
+			isset( $raw['http'] ) && is_int( $raw['http'] ) ? $raw['http'] : 0,
+			isset( $raw['message'] ) && is_string( $raw['message'] ) ? $raw['message'] : ''
+		);
+	}
+
+	/**
+	 * @param array<mixed> $rows   Rows of Modules\Updates::items().
+	 * @param string       $id_key "file" for plugins, "slug" for themes.
+	 * @return list<array<string, mixed>>
+	 */
+	private static function items( array $rows, string $id_key ): array {
+		$items = [];
+		foreach ( $rows as $row ) {
+			$id = is_array( $row ) ? self::text( $row['id'] ?? null ) : null;
+			if ( null === $id ) {
+				continue;
+			}
+			$item = [
+				$id_key       => $id,
+				'name'        => self::text( $row['name'] ?? null ) ?? $id,
+				'version'     => self::text( $row['version'] ?? null ),
+				'active'      => ! empty( $row['active'] ),
+				'update'      => self::text( $row['new_version'] ?? null ),
+				'auto_update' => ! empty( $row['auto_update'] ),
+			];
+			if ( 'slug' === $id_key ) {
+				$item['parent'] = self::text( $row['parent'] ?? null );
+			}
+			$items[] = $item;
+		}
+		return $items;
+	}
+
+	/**
+	 * @param mixed $value Raw value.
+	 */
+	private static function text( $value ): ?string {
+		return is_string( $value ) && '' !== trim( $value ) ? trim( $value ) : null;
+	}
+
+	/**
+	 * @param mixed $value Raw value.
+	 */
+	private static function count( $value ): ?int {
+		if ( is_float( $value ) && $value >= 0 && $value < PHP_INT_MAX ) {
+			return (int) $value;
+		}
+		return is_int( $value ) && $value >= 0 ? $value : null;
+	}
+}
