@@ -27,6 +27,27 @@ final class Report {
 	private const BACKUP_STATUSES     = [ 'success', 'warning', 'error', 'cancelled', 'skipped' ];
 	private const MAX_BACKUP_PROFILES = 20;
 
+	/** Switches of WP Fastest Cache (keys of its option "WpFastestCache") by the name they have in the report. */
+	private const CACHE_SWITCHES = [
+		'enabled'         => 'wpFastestCacheStatus',
+		'preload'         => 'wpFastestCachePreload',
+		'logged_in'       => 'wpFastestCacheLoggedInUser',
+		'mobile'          => 'wpFastestCacheMobile',
+		'gzip'            => 'wpFastestCacheGzip',
+		'browser_caching' => 'wpFastestCacheLBC',
+		'disable_emojis'  => 'wpFastestCacheDisableEmojis',
+		'minify_html'     => 'wpFastestCacheMinifyHtml',
+		'minify_css'      => 'wpFastestCacheMinifyCss',
+		'combine_css'     => 'wpFastestCacheCombineCss',
+		'combine_js'      => 'wpFastestCacheCombineJs',
+	];
+
+	/** What is cleared on a new and on an updated post: report name => option key, known values (first = default of WP Fastest Cache). */
+	private const CACHE_CLEAR = [
+		'new_post'    => [ 'wpFastestCacheNewPost', [ 'all', 'homepage' ] ],
+		'update_post' => [ 'wpFastestCacheUpdatePost', [ 'post', 'all' ] ],
+	];
+
 	/** Accepted by the endpoint. */
 	public const RESULT_OK = 'ok';
 
@@ -107,7 +128,7 @@ final class Report {
 	 * Builds the payload from what Modules\Reporter collected. Only the keys
 	 * named here leave the site.
 	 *
-	 * @param array<string, mixed> $facts Sections site, wp, php, db, server, health, backup, agent and the rows of Modules\Updates::items() as plugins and themes.
+	 * @param array<string, mixed> $facts Sections site, wp, php, db, server, health, backup, cache, agent and the rows of Modules\Updates::items() as plugins and themes.
 	 * @return array<string, mixed>
 	 */
 	public static function payload( array $facts, int $now, string $trigger ): array {
@@ -162,10 +183,55 @@ final class Report {
 				'timezone'     => self::text( $backup['timezone'] ?? null ),
 				'profiles'     => isset( $backup['profiles'] ) && is_array( $backup['profiles'] ) ? array_values( $backup['profiles'] ) : [],
 			],
+			'cache'        => self::cache( $facts['cache'] ?? null ),
 			'agent'        => [
 				'version' => self::text( $agent['version'] ?? null ),
 			],
 		];
+	}
+
+	/**
+	 * The settings of WP Fastest Cache the dashboard compares with the
+	 * recommended configuration: which switches are on and what is cleared for
+	 * a new and an updated post. Reads that plugin's option defensively (a JSON
+	 * object in which a switch that is on has a key) and takes nothing else:
+	 * no exclude rules, no CDN settings, no paths.
+	 *
+	 * @param mixed $raw Option "WpFastestCache".
+	 * @return array<string, bool|string|null>|null Null without stored settings.
+	 */
+	public static function cache_settings( $raw ): ?array {
+		$data = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( ! is_array( $data ) ) {
+			return null;
+		}
+		$cache = [ 'plugin' => 'wp-fastest-cache' ];
+		foreach ( self::CACHE_SWITCHES as $name => $key ) {
+			$cache[ $name ] = isset( $data[ $key ] );
+		}
+		foreach ( self::CACHE_CLEAR as $name => [ $key, $types ] ) {
+			$type           = $data[ $key . '_type' ] ?? null;
+			$cache[ $name ] = isset( $data[ $key ] ) ? ( in_array( $type, $types, true ) ? $type : $types[0] ) : null;
+		}
+		return $cache;
+	}
+
+	/**
+	 * @param mixed $raw Result of cache_settings().
+	 * @return array<string, bool|string|null>|null
+	 */
+	private static function cache( $raw ): ?array {
+		if ( ! is_array( $raw ) || 'wp-fastest-cache' !== ( $raw['plugin'] ?? null ) ) {
+			return null;
+		}
+		$cache = [ 'plugin' => 'wp-fastest-cache' ];
+		foreach ( array_keys( self::CACHE_SWITCHES ) as $name ) {
+			$cache[ $name ] = ! empty( $raw[ $name ] );
+		}
+		foreach ( self::CACHE_CLEAR as $name => [ , $types ] ) {
+			$cache[ $name ] = in_array( $raw[ $name ] ?? null, $types, true ) ? $raw[ $name ] : null;
+		}
+		return $cache;
 	}
 
 	/**
