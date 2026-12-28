@@ -55,6 +55,9 @@ final class Reporter {
 		add_action( 'upgrader_process_complete', [ self::class, 'after_update' ], 20, 0 );
 		// A changed backup schedule should reach the overview without waiting a day.
 		add_action( 'update_option_rmd_bwp_profiles', [ self::class, 'after_update' ], 20, 0 );
+		// The same for the settings of WP Fastest Cache, which the overview compares with the recommended ones.
+		add_action( 'add_option_WpFastestCache', [ self::class, 'after_update' ], 20, 0 );
+		add_action( 'update_option_WpFastestCache', [ self::class, 'after_update' ], 20, 0 );
 		add_action( 'admin_post_' . self::ACTION, [ self::class, 'handle' ] );
 	}
 
@@ -332,6 +335,7 @@ final class Reporter {
 			'themes'  => $items['themes'],
 			'health'  => self::health(),
 			'backup'  => self::backup(),
+			'cache'   => Report::cache_settings( get_option( 'WpFastestCache' ) ),
 			'agent'   => [
 				'version' => RMD_SS_VERSION,
 			],

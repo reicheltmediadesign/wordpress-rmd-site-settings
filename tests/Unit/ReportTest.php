@@ -264,6 +264,50 @@ final class ReportTest extends TestCase {
 		$this->assertSame( 'full', $payload['backup']['profiles'][0]['id'] );
 	}
 
+	public function test_cache_settings_carry_switches_and_clear_types_only(): void {
+		$stored = (string) json_encode(
+			[
+				'wpFastestCacheStatus'          => 'on',
+				'wpFastestCachePreload'         => 'on',
+				'wpFastestCachePreload_number'  => '4',
+				'wpFastestCacheNewPost'         => 'on',
+				'wpFastestCacheNewPost_type'    => 'homepage',
+				'wpFastestCacheUpdatePost'      => 'on',
+				'wpFastestCacheUpdatePost_type' => 'odd',
+				'wpFastestCacheGzip'            => 'on',
+				'wpFastestCacheLanguage'        => 'de',
+			]
+		);
+
+		$cache = Report::cache_settings( $stored );
+		$this->assertSame(
+			[
+				'plugin'          => 'wp-fastest-cache',
+				'enabled'         => true,
+				'preload'         => true,
+				'logged_in'       => false,
+				'mobile'          => false,
+				'gzip'            => true,
+				'browser_caching' => false,
+				'disable_emojis'  => false,
+				'minify_html'     => false,
+				'minify_css'      => false,
+				'combine_css'     => false,
+				'combine_js'      => false,
+				'new_post'        => 'homepage',
+				'update_post'     => 'post',
+			],
+			$cache
+		);
+		$this->assertNull( Report::cache_settings( '{"wpFastestCacheNewPost_type":"homepage"}' )['new_post'] );
+		$this->assertNull( Report::cache_settings( false ) );
+		$this->assertNull( Report::cache_settings( 'no json' ) );
+
+		$this->assertSame( $cache, Report::payload( [ 'cache' => $cache ], 1, 'cron' )['cache'] );
+		$this->assertNull( Report::payload( [], 1, 'cron' )['cache'] );
+		$this->assertNull( Report::payload( [ 'cache' => [ 'plugin' => 'other' ] ], 1, 'cron' )['cache'] );
+	}
+
 	public function test_health_findings_keep_headline_and_status_only(): void {
 		$this->assertSame(
 			[
