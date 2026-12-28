@@ -5,6 +5,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] – 2026-12-28
+
 ### Added
 
 - Status report: the main switches of WP Fastest Cache (cache, preload, logged-in users, mobile, Gzip, browser caching, emojis, minify, combine) and what it clears for a new and an updated post, so the dashboard can compare them with the recommended configuration. A report is also sent a minute after those settings were saved.
