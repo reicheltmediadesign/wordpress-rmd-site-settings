@@ -43,6 +43,9 @@ final class Reporter {
 
 	private const TIMEOUT = 10;
 
+	/** Seconds to wait for this site's own TLS answer when reading the certificate. */
+	private const CERTIFICATE_TIMEOUT = 5;
+
 	public static function init(): void {
 		add_action( 'init', [ self::class, 'schedule' ] );
 		register_deactivation_hook( RMD_SS_FILE, [ self::class, 'unschedule' ] );
@@ -194,6 +197,42 @@ final class Reporter {
 	}
 
 	/**
+	 * Validity and issuer of the certificate this site presents at its own
+	 * address: a TLS handshake with the site itself, nothing is requested. The
+	 * certificate is not verified, so an expired one can still be read and
+	 * reported. Null without HTTPS; empty values when the host does not let the
+	 * site reach itself.
+	 *
+	 * @return array{valid_from: ?int, valid_to: ?int, issuer: ?string}|null
+	 */
+	private static function certificate(): ?array {
+		$home = wp_parse_url( home_url() );
+		if ( ! is_array( $home ) || 'https' !== ( $home['scheme'] ?? '' ) || empty( $home['host'] ) ) {
+			return null;
+		}
+		if ( ! function_exists( 'stream_socket_client' ) || ! function_exists( 'openssl_x509_parse' ) ) {
+			return Report::certificate_facts( null );
+		}
+		$context = stream_context_create(
+			[
+				'ssl' => [
+					'capture_peer_cert' => true,
+					'verify_peer'       => false,
+					'verify_peer_name'  => false,
+					'peer_name'         => $home['host'],
+				],
+			]
+		);
+		$socket  = @stream_socket_client( 'ssl://' . $home['host'] . ':' . (int) ( $home['port'] ?? 443 ), $code, $message, self::CERTIFICATE_TIMEOUT, STREAM_CLIENT_CONNECT, $context ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Hosts may block the loopback connection; the value is optional.
+		if ( false === $socket ) {
+			return Report::certificate_facts( null );
+		}
+		$certificate = stream_context_get_params( $socket )['options']['ssl']['peer_certificate'] ?? null;
+		fclose( $socket ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- A network socket, not a file.
+		return Report::certificate_facts( null === $certificate ? null : openssl_x509_parse( $certificate ) );
+	}
+
+	/**
 	 * Collects, signs and sends the report and stores how it went.
 	 *
 	 * @param string $trigger One of Report::TRIGGERS.
@@ -328,8 +367,9 @@ final class Reporter {
 				'version' => (string) $wpdb->db_version(),
 			],
 			'server'  => [
-				'https'     => 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ),
-				'disk_free' => false === $disk_free ? null : $disk_free,
+				'https'       => 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ),
+				'disk_free'   => false === $disk_free ? null : $disk_free,
+				'certificate' => self::certificate(),
 			],
 			'plugins' => $items['plugins'],
 			'themes'  => $items['themes'],

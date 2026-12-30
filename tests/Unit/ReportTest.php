@@ -71,8 +71,14 @@ final class ReportTest extends TestCase {
 					'extensions' => [ 'curl', 7, 'json' ],
 				],
 				'server'  => [
-					'https'     => true,
-					'disk_free' => 1234.0,
+					'https'       => true,
+					'disk_free'   => 1234.0,
+					'certificate' => [
+						'valid_from' => 1700000000,
+						'valid_to'   => 1707776000,
+						'issuer'     => "Let's <b>Encrypt</b>",
+						'subject'    => 'example.org',
+					],
 				],
 				'plugins' => [
 					[
@@ -110,6 +116,14 @@ final class ReportTest extends TestCase {
 		$this->assertArrayNotHasKey( 'admin_email', $payload['site'] );
 		$this->assertSame( [ 'curl', 'json' ], $payload['php']['extensions'] );
 		$this->assertSame( 1234, $payload['server']['disk_free'] );
+		$this->assertSame(
+			[
+				'valid_from' => 1700000000,
+				'valid_to'   => 1707776000,
+				'issuer'     => "Let's Encrypt",
+			],
+			$payload['server']['certificate']
+		);
 		$this->assertCount( 1, $payload['plugins'] );
 		$this->assertSame(
 			[
@@ -262,6 +276,40 @@ final class ReportTest extends TestCase {
 		);
 		$this->assertSame( 'Europe/Berlin', $payload['backup']['timezone'] );
 		$this->assertSame( 'full', $payload['backup']['profiles'][0]['id'] );
+	}
+
+	public function test_certificate_carries_validity_and_issuer_only(): void {
+		$facts = Report::certificate_facts(
+			[
+				'subject'          => [ 'CN' => 'example.org' ],
+				'issuer'           => [
+					'C'  => 'US',
+					'O'  => "Let's Encrypt",
+					'CN' => 'R11',
+				],
+				'validFrom_time_t' => 1700000000,
+				'validTo_time_t'   => 1707776000,
+				'extensions'       => [ 'subjectAltName' => 'DNS:example.org' ],
+			]
+		);
+		$this->assertSame(
+			[
+				'valid_from' => 1700000000,
+				'valid_to'   => 1707776000,
+				'issuer'     => "Let's Encrypt",
+			],
+			$facts
+		);
+		$this->assertSame( 'R11', Report::certificate_facts( [ 'issuer' => [ 'CN' => 'R11' ] ] )['issuer'] );
+
+		$empty = [
+			'valid_from' => null,
+			'valid_to'   => null,
+			'issuer'     => null,
+		];
+		$this->assertSame( $empty, Report::certificate_facts( false ) );
+		$this->assertSame( $empty, Report::payload( [ 'server' => [ 'certificate' => $empty ] ], 1, 'cron' )['server']['certificate'] );
+		$this->assertNull( Report::payload( [], 1, 'cron' )['server']['certificate'] );
 	}
 
 	public function test_cache_settings_carry_switches_and_clear_types_only(): void {
