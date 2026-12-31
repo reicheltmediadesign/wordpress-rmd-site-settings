@@ -167,8 +167,9 @@ final class Report {
 				'version' => self::text( $db['version'] ?? null ),
 			],
 			'server'       => [
-				'https'     => ! empty( $server['https'] ),
-				'disk_free' => self::count( $server['disk_free'] ?? null ),
+				'https'       => ! empty( $server['https'] ),
+				'disk_free'   => self::count( $server['disk_free'] ?? null ),
+				'certificate' => self::certificate( $server['certificate'] ?? null ),
 			],
 			'plugins'      => self::items( $section( 'plugins' ), 'file' ),
 			'themes'       => self::items( $section( 'themes' ), 'slug' ),
@@ -232,6 +233,43 @@ final class Report {
 			$cache[ $name ] = in_array( $raw[ $name ] ?? null, $types, true ) ? $raw[ $name ] : null;
 		}
 		return $cache;
+	}
+
+	/**
+	 * Validity and issuer of the site's certificate, from what
+	 * openssl_x509_parse() tells about it. Every value is null when the
+	 * certificate could not be read. Nothing else of the certificate is taken.
+	 *
+	 * @param mixed $parsed Result of openssl_x509_parse(), or anything else when there is none.
+	 * @return array{valid_from: ?int, valid_to: ?int, issuer: ?string}
+	 */
+	public static function certificate_facts( $parsed ): array {
+		$parsed = is_array( $parsed ) ? $parsed : [];
+		$issuer = is_array( $parsed['issuer'] ?? null ) ? $parsed['issuer'] : [];
+		$name   = $issuer['O'] ?? $issuer['CN'] ?? null;
+		$name   = is_array( $name ) ? reset( $name ) : $name;
+		$name   = is_string( $name ) ? self::line( $name, 100 ) : '';
+		return [
+			'valid_from' => self::count( $parsed['validFrom_time_t'] ?? null ),
+			'valid_to'   => self::count( $parsed['validTo_time_t'] ?? null ),
+			'issuer'     => '' !== $name ? $name : null,
+		];
+	}
+
+	/**
+	 * @param mixed $raw Result of certificate_facts(); null when the site does not use HTTPS.
+	 * @return array{valid_from: ?int, valid_to: ?int, issuer: ?string}|null
+	 */
+	private static function certificate( $raw ): ?array {
+		if ( ! is_array( $raw ) ) {
+			return null;
+		}
+		$issuer = isset( $raw['issuer'] ) && is_string( $raw['issuer'] ) ? self::line( $raw['issuer'], 100 ) : '';
+		return [
+			'valid_from' => self::count( $raw['valid_from'] ?? null ),
+			'valid_to'   => self::count( $raw['valid_to'] ?? null ),
+			'issuer'     => '' !== $issuer ? $issuer : null,
+		];
 	}
 
 	/**

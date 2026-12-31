@@ -5,6 +5,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Status report: from when until when the site's certificate is valid and who issued it, so the dashboard can warn before it expires and tell whether it is renewed automatically. The site reads the certificate with a TLS handshake to its own address; hosts that block this report no dates.
+
 ## [0.9.0] – 2026-12-28
 
 ### Added
