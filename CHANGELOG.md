@@ -5,6 +5,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Comments tab: *Delete comments* discarded comment settings that were changed but not saved yet. The delete tool is now part of the settings form and saves them as well, so comments can be disabled and the existing ones deleted in one step. It is shown as a separate box below *Save Changes*.
+
 ## [0.10.0] – 2026-12-30
 
 ### Added

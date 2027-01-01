@@ -27,9 +27,13 @@
 	bindToggle( 'input[name="rmd_ss_settings[comments][mode]"]', '.rmd-ss-post-types', 'post_types' );
 	bindToggle( 'input[name="delete_mode"]', '.rmd-ss-delete-post-types', 'post_types' );
 
-	const cleanup = document.querySelector( '.rmd-ss-cleanup' );
-	if ( cleanup && config.confirmDelete ) {
-		cleanup.addEventListener( 'submit', function ( event ) {
+	// The delete tool shares the form with the comment settings: ask only for its own button.
+	const deleteButton = document.getElementById( 'rmd-ss-delete-submit' );
+	if ( deleteButton && deleteButton.form && config.confirmDelete ) {
+		deleteButton.form.addEventListener( 'submit', function ( event ) {
+			if ( event.submitter !== deleteButton ) {
+				return;
+			}
 			// eslint-disable-next-line no-alert
 			if ( ! window.confirm( config.confirmDelete ) ) {
 				event.preventDefault();

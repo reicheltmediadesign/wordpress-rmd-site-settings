@@ -150,6 +150,12 @@ msgstr "Kommentare löschen"
 msgid "Deletes existing comments, trackbacks and pingbacks permanently from the database. Notes in the block editor are kept. Make a backup first."
 msgstr "Löscht bestehende Kommentare, Trackbacks und Pingbacks endgültig aus der Datenbank. Notizen im Block-Editor bleiben erhalten. Legen Sie vorher ein Backup an."
 
+msgid "Comment settings changed above are saved as well, so you can disable comments and delete the existing ones in one step."
+msgstr "Oben geänderte Kommentar-Einstellungen werden dabei mitgespeichert. So können Sie Kommentare in einem Schritt deaktivieren und die bestehenden löschen."
+
+msgid "Comment settings saved."
+msgstr "Kommentar-Einstellungen gespeichert."
+
 msgid "There are no comments."
 msgstr "Es gibt keine Kommentare."
 

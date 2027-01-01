@@ -156,11 +156,13 @@ final class SettingsPage {
 		};
 		echo '</tbody></table>';
 		submit_button();
+		if ( 'comments' === $tab ) {
+			// Inside the settings form, so that deleting saves changed comment settings as well.
+			self::render_cleanup();
+		}
 		echo '</form>';
 
-		if ( 'comments' === $tab ) {
-			self::render_cleanup();
-		} elseif ( 'security' === $tab ) {
+		if ( 'security' === $tab ) {
 			self::render_app_password_list();
 			self::render_updates();
 			self::render_report();
@@ -175,7 +177,12 @@ final class SettingsPage {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display of a redirect result only.
 		$notice = isset( $_GET['rmd_ss_notice'] ) ? sanitize_key( wp_unslash( $_GET['rmd_ss_notice'] ) ) : '';
 		$count  = isset( $_GET['rmd_ss_deleted'] ) ? absint( $_GET['rmd_ss_deleted'] ) : 0;
+		$saved  = ! empty( $_GET['rmd_ss_saved'] );
 		// phpcs:enable
+
+		if ( $saved ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Comment settings saved.', 'rmd-site-settings' ) . '</p></div>';
+		}
 
 		$messages = [
 			'deleted'            => [
@@ -788,17 +795,17 @@ final class SettingsPage {
 		$total  = CommentCleanup::count( 'all' );
 		$spam   = CommentCleanup::count( 'spam' );
 
-		echo '<hr><h2>' . esc_html__( 'Delete comments', 'rmd-site-settings' ) . '</h2>';
+		echo '<div class="rmd-ss-cleanup">';
+		echo '<h2>' . esc_html__( 'Delete comments', 'rmd-site-settings' ) . '</h2>';
 		echo '<p>' . esc_html__( 'Deletes existing comments, trackbacks and pingbacks permanently from the database. Notes in the block editor are kept. Make a backup first.', 'rmd-site-settings' ) . '</p>';
 
 		if ( 0 === $total ) {
-			echo '<p class="description">' . esc_html__( 'There are no comments.', 'rmd-site-settings' ) . '</p>';
+			echo '<p class="description">' . esc_html__( 'There are no comments.', 'rmd-site-settings' ) . '</p></div>';
 			return;
 		}
 
-		printf( '<form method="post" action="%s" class="rmd-ss-cleanup">', esc_url( admin_url( 'admin-post.php' ) ) );
-		printf( '<input type="hidden" name="action" value="%s">', esc_attr( CommentCleanup::ACTION ) );
-		wp_nonce_field( CommentCleanup::ACTION );
+		echo '<p>' . esc_html__( 'Comment settings changed above are saved as well, so you can disable comments and delete the existing ones in one step.', 'rmd-site-settings' ) . '</p>';
+		wp_nonce_field( CommentCleanup::ACTION, CommentCleanup::NONCE, false );
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		self::row_start( __( 'What to delete', 'rmd-site-settings' ) );
@@ -837,8 +844,15 @@ final class SettingsPage {
 		self::row_end();
 
 		echo '</tbody></table>';
-		submit_button( __( 'Delete comments', 'rmd-site-settings' ), 'delete', 'submit', true, [ 'id' => 'rmd-ss-delete-submit' ] );
-		echo '</form>';
+		// The button sends the form to admin-post.php; its "action" comes after the one of
+		// settings_fields() in the document and therefore replaces it.
+		printf(
+			'<p class="submit"><button type="submit" id="rmd-ss-delete-submit" class="button delete" name="action" value="%s" formaction="%s">%s</button></p>',
+			esc_attr( CommentCleanup::ACTION ),
+			esc_url( admin_url( 'admin-post.php' ) ),
+			esc_html__( 'Delete comments', 'rmd-site-settings' )
+		);
+		echo '</div>';
 	}
 
 	/**

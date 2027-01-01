@@ -23,7 +23,7 @@ Basic WordPress site settings in one place, for administrators: disable comments
 
 Go to **Settings → Site settings**. The page opens with the **Overview** tab; each of the other tabs is saved on its own. Only users with the `manage_options` capability (administrators) can open the page.
 
-The delete tool is at the bottom of the **Comments** tab. Choose what to delete, tick the confirmation and click *Delete comments*. Make a backup first – deleted comments cannot be restored.
+The delete tool is at the bottom of the **Comments** tab. Choose what to delete, tick the confirmation and click *Delete comments*. Comment settings you changed above are saved at the same time, so you can disable comments and delete the existing ones in one step. Make a backup first – deleted comments cannot be restored.
 
 ## Settings
 

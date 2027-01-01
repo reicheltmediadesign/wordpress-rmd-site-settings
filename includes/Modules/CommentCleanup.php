@@ -10,12 +10,14 @@ namespace RMD\SiteSettings\Modules;
 
 use RMD\SiteSettings\Admin\SettingsPage;
 use RMD\SiteSettings\Plugin;
+use RMD\SiteSettings\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
 final class CommentCleanup {
 
 	public const ACTION = 'rmd_ss_delete_comments';
+	public const NONCE  = 'rmd_ss_delete_nonce';
 	public const MODES  = [ 'all', 'post_types', 'spam' ];
 
 	private const BATCH = 500;
@@ -125,8 +127,9 @@ final class CommentCleanup {
 		if ( ! current_user_can( Plugin::CAP ) ) {
 			wp_die( esc_html__( 'You are not allowed to access this page.', 'rmd-site-settings' ), '', [ 'response' => 403 ] );
 		}
-		check_admin_referer( self::ACTION );
+		check_admin_referer( self::ACTION, self::NONCE );
 
+		$saved      = self::save_settings();
 		$mode       = isset( $_POST['delete_mode'] ) ? sanitize_key( wp_unslash( $_POST['delete_mode'] ) ) : '';
 		$post_types = isset( $_POST['delete_post_types'] ) && is_array( $_POST['delete_post_types'] )
 			? array_values( array_intersect( array_map( 'sanitize_key', wp_unslash( $_POST['delete_post_types'] ) ), get_post_types() ) )
@@ -134,19 +137,40 @@ final class CommentCleanup {
 		$confirmed  = ! empty( $_POST['delete_confirm'] );
 
 		if ( ! in_array( $mode, self::MODES, true ) || ( 'post_types' === $mode && [] === $post_types ) ) {
-			self::redirect( [ 'rmd_ss_notice' => 'delete_nothing' ] );
+			self::redirect( $saved + [ 'rmd_ss_notice' => 'delete_nothing' ] );
 		}
 		if ( ! $confirmed ) {
-			self::redirect( [ 'rmd_ss_notice' => 'delete_unconfirmed' ] );
+			self::redirect( $saved + [ 'rmd_ss_notice' => 'delete_unconfirmed' ] );
 		}
 
 		$deleted = self::delete( $mode, $post_types );
 		self::redirect(
-			[
+			$saved + [
 				'rmd_ss_notice'  => 'deleted',
 				'rmd_ss_deleted' => $deleted,
 			]
 		);
+	}
+
+	/**
+	 * The delete tool sits in the form of the comment settings: saves them as
+	 * well, so that a mode chosen right before deleting is not lost.
+	 *
+	 * @return array<string, int> Query argument for the redirect if something changed.
+	 */
+	private static function save_settings(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified in handle().
+		if ( ! isset( $_POST[ Settings::OPTION ]['comments'] ) || ! is_array( $_POST[ Settings::OPTION ]['comments'] ) ) {
+			return [];
+		}
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Settings::sanitize() on update_option().
+		$comments = wp_unslash( $_POST[ Settings::OPTION ]['comments'] );
+		// phpcs:enable
+
+		$before = Settings::section( 'comments' );
+		update_option( Settings::OPTION, [ 'comments' => $comments ] );
+
+		return Settings::section( 'comments' ) === $before ? [] : [ 'rmd_ss_saved' => 1 ];
 	}
 
 	/**
