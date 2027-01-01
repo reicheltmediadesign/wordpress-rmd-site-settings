@@ -68,6 +68,14 @@ final class Report {
 	private const HEALTH_ISSUES_MAX = 100;
 
 	/**
+	 * Security recommendations of Domain\Advice that go into the report. Left
+	 * out: what the report already says elsewhere (updates, HTTPS, PHP, debug
+	 * mode) and the report itself.
+	 */
+	private const ADVICE_IDS    = [ 'xmlrpc', 'app_passwords', 'file_edit', 'inactive_plugins', 'generator', 'comments' ];
+	private const ADVICE_LEVELS = [ Advice::ACTION, Advice::HINT, Advice::OK ];
+
+	/**
 	 * Splits the value of RMD_SS_REPORT_KEY ("<site id>.<secret>").
 	 *
 	 * @param mixed $raw Value of the constant.
@@ -128,7 +136,7 @@ final class Report {
 	 * Builds the payload from what Modules\Reporter collected. Only the keys
 	 * named here leave the site.
 	 *
-	 * @param array<string, mixed> $facts Sections site, wp, php, db, server, health, backup, cache, agent and the rows of Modules\Updates::items() as plugins and themes.
+	 * @param array<string, mixed> $facts Sections site, wp, php, db, server, health, backup, cache, advice, agent and the rows of Modules\Updates::items() as plugins and themes.
 	 * @return array<string, mixed>
 	 */
 	public static function payload( array $facts, int $now, string $trigger ): array {
@@ -185,6 +193,7 @@ final class Report {
 				'profiles'     => isset( $backup['profiles'] ) && is_array( $backup['profiles'] ) ? array_values( $backup['profiles'] ) : [],
 			],
 			'cache'        => self::cache( $facts['cache'] ?? null ),
+			'advice'       => self::advice( $facts['advice'] ?? null ),
 			'agent'        => [
 				'version' => self::text( $agent['version'] ?? null ),
 			],
@@ -233,6 +242,30 @@ final class Report {
 			$cache[ $name ] = in_array( $raw[ $name ] ?? null, $types, true ) ? $raw[ $name ] : null;
 		}
 		return $cache;
+	}
+
+	/**
+	 * How the security recommendations of the overview tab are met: which
+	 * recommendation, its level and the number it is about (inactive plugins,
+	 * existing application passwords). No names, no texts.
+	 *
+	 * @param mixed $items Result of Advice::items().
+	 * @return list<array{id: string, level: string, count: int}>
+	 */
+	public static function advice( $items ): array {
+		$list = [];
+		foreach ( is_array( $items ) ? $items : [] as $item ) {
+			$id = is_array( $item ) ? ( $item['id'] ?? null ) : null;
+			if ( ! in_array( $id, self::ADVICE_IDS, true ) || isset( $list[ $id ] ) || ! in_array( $item['level'] ?? null, self::ADVICE_LEVELS, true ) ) {
+				continue;
+			}
+			$list[ $id ] = [
+				'id'    => $id,
+				'level' => $item['level'],
+				'count' => self::count( $item['count'] ?? null ) ?? 0,
+			];
+		}
+		return array_values( $list );
 	}
 
 	/**

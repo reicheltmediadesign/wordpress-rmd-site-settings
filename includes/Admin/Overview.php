@@ -33,11 +33,12 @@ final class Overview {
 
 	/**
 	 * What Domain\Advice needs to know about the site. Reads stored values
-	 * only, no network access.
+	 * only, no network access. Also the source of the recommendations in the
+	 * status report (Modules\Reporter).
 	 *
 	 * @return array<string, mixed>
 	 */
-	private static function facts(): array {
+	public static function facts(): array {
 		$updates  = Updates::items();
 		$pending  = 0;
 		$inactive = 0;

@@ -601,7 +601,7 @@ final class SettingsPage {
 
 	private static function render_report(): void {
 		echo '<hr><h2>' . esc_html__( 'Status report', 'rmd-site-settings' ) . '</h2>';
-		echo '<p>' . esc_html__( 'Sends a technical status report to reichelt media.design once a day and after updates: the versions of WordPress, PHP and the database, the installed plugins and themes with their versions and pending updates, the Site Health findings (which tests did not pass), the backup schedule of RMD Backup WordPress with the result of the last runs, the main switches of WP Fastest Cache and the validity and issuer of the site\'s certificate. No users, e-mail addresses or content are sent, and nothing on this site can be queried or changed from outside.', 'rmd-site-settings' ) . '</p>';
+		echo '<p>' . esc_html__( 'Sends a technical status report to reichelt media.design once a day and after updates: the versions of WordPress, PHP and the database, the installed plugins and themes with their versions and pending updates, the Site Health findings (which tests did not pass), the backup schedule of RMD Backup WordPress with the result of the last runs, the main switches of WP Fastest Cache, the validity and issuer of the site\'s certificate and how the security recommendations of the overview are met. No users, e-mail addresses or content are sent, and nothing on this site can be queried or changed from outside.', 'rmd-site-settings' ) . '</p>';
 
 		$state = Reporter::state();
 		if ( Reporter::STATE_READY !== $state ) {
