@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace RMD\SiteSettings\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use RMD\SiteSettings\Domain\Advice;
 use RMD\SiteSettings\Domain\Report;
 
 final class ReportTest extends TestCase {
@@ -310,6 +311,79 @@ final class ReportTest extends TestCase {
 		$this->assertSame( $empty, Report::certificate_facts( false ) );
 		$this->assertSame( $empty, Report::payload( [ 'server' => [ 'certificate' => $empty ] ], 1, 'cron' )['server']['certificate'] );
 		$this->assertNull( Report::payload( [], 1, 'cron' )['server']['certificate'] );
+	}
+
+	public function test_advice_carries_known_recommendations_without_texts(): void {
+		$items = Advice::items(
+			[
+				'pending_updates'          => 2,
+				'xmlrpc_off'               => true,
+				'app_passwords_available'  => true,
+				'app_passwords_open_roles' => 3,
+				'app_passwords_existing'   => 2,
+				'file_edit'                => true,
+				'https'                    => true,
+				'php_version'              => '8.3.1',
+				'inactive_plugins'         => 4,
+				'generator_hidden'         => false,
+				'comments_mode'            => 'everywhere',
+				'report_state'             => 'ready',
+			]
+		);
+		$advice = Report::advice( $items );
+
+		$this->assertSame(
+			[
+				'app_passwords'    => [ 'hint', 2 ],
+				'comments'         => [ 'ok', 0 ],
+				'file_edit'        => [ 'action', 0 ],
+				'generator'        => [ 'hint', 0 ],
+				'inactive_plugins' => [ 'hint', 4 ],
+				'xmlrpc'           => [ 'ok', 0 ],
+			],
+			( static function ( array $rows ): array {
+				$map = [];
+				foreach ( $rows as $row ) {
+					$map[ $row['id'] ] = [ $row['level'], $row['count'] ];
+				}
+				ksort( $map );
+				return $map;
+			} )( $advice )
+		);
+
+		$odd = [
+			[
+				'id'    => 'xmlrpc',
+				'level' => 'ok',
+				'count' => 0,
+				'state' => 'Switched off.',
+			],
+			[
+				'id'    => 'xmlrpc',
+				'level' => 'action',
+			],
+			[
+				'id'    => 'users',
+				'level' => 'ok',
+			],
+			[
+				'id'    => 'comments',
+				'level' => 'fine',
+			],
+			'broken',
+		];
+		$this->assertSame(
+			[
+				[
+					'id'    => 'xmlrpc',
+					'level' => 'ok',
+					'count' => 0,
+				],
+			],
+			Report::advice( $odd )
+		);
+		$this->assertSame( $advice, Report::payload( [ 'advice' => $items ], 1, 'cron' )['advice'] );
+		$this->assertSame( [], Report::payload( [], 1, 'cron' )['advice'] );
 	}
 
 	public function test_cache_settings_carry_switches_and_clear_types_only(): void {

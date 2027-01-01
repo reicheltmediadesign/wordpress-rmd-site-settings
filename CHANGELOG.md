@@ -5,6 +5,10 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Status report: how the security recommendations of the overview tab are met (XML-RPC, application passwords, file editor, inactive plugins, generator tag, comments), so the dashboard can show them per site. A report is also sent a minute after the settings of this plugin are saved.
+
 ## [0.10.1] – 2027-01-01
 
 ### Fixed

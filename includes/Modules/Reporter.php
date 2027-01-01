@@ -19,9 +19,12 @@
 
 namespace RMD\SiteSettings\Modules;
 
+use RMD\SiteSettings\Admin\Overview;
 use RMD\SiteSettings\Admin\SettingsPage;
+use RMD\SiteSettings\Domain\Advice;
 use RMD\SiteSettings\Domain\Report;
 use RMD\SiteSettings\Plugin;
+use RMD\SiteSettings\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -61,6 +64,9 @@ final class Reporter {
 		// The same for the settings of WP Fastest Cache, which the overview compares with the recommended ones.
 		add_action( 'add_option_WpFastestCache', [ self::class, 'after_update' ], 20, 0 );
 		add_action( 'update_option_WpFastestCache', [ self::class, 'after_update' ], 20, 0 );
+		// And for the own settings, which decide most of the security recommendations in the report.
+		add_action( 'add_option_' . Settings::OPTION, [ self::class, 'after_update' ], 20, 0 );
+		add_action( 'update_option_' . Settings::OPTION, [ self::class, 'after_update' ], 20, 0 );
 		add_action( 'admin_post_' . self::ACTION, [ self::class, 'handle' ] );
 	}
 
@@ -376,6 +382,7 @@ final class Reporter {
 			'health'  => self::health(),
 			'backup'  => self::backup(),
 			'cache'   => Report::cache_settings( get_option( 'WpFastestCache' ) ),
+			'advice'  => Advice::items( Overview::facts() ),
 			'agent'   => [
 				'version' => RMD_SS_VERSION,
 			],
