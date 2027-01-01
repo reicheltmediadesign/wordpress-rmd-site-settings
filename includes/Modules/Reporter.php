@@ -11,8 +11,13 @@
  *
  * The module has no switch in the settings. It works only when wp-config.php
  * defines RMD_SS_REPORT_URL and RMD_SS_REPORT_KEY, so neither the address nor
- * the key can be changed from the admin area. It only ever sends: there is no
- * endpoint on this site, and the answer is reduced to a known word.
+ * the key can be changed from the admin area. It only ever sends, and the
+ * answer is reduced to a known word.
+ *
+ * The one thing the site accepts from outside is the request of the dashboard
+ * to send the report now (handle_request()): a POST to the front page, signed
+ * with the key of this site. It carries no data and changes nothing; requests
+ * without a valid signature are not answered at all.
  *
  * @package RMD\SiteSettings
  */
@@ -33,6 +38,12 @@ final class Reporter {
 	public const HOOK   = 'rmd_ss_send_report';
 	public const ACTION = 'rmd_ss_send_report_now';
 	public const OPTION = 'rmd_ss_report_status';
+
+	/** Query argument of a request of the dashboard to send the report now. */
+	public const REQUEST_ARG = 'rmd-ss-report';
+
+	/** Timestamp of the last accepted request. */
+	public const REQUEST_OPTION = 'rmd_ss_report_request';
 
 	public const HEALTH_HOOK   = 'rmd_ss_check_health';
 	public const HEALTH_OPTION = 'rmd_ss_health_issues';
@@ -57,6 +68,7 @@ final class Reporter {
 			return;
 		}
 		add_action( self::HOOK, [ self::class, 'send' ] );
+		add_action( 'init', [ self::class, 'handle_request' ] );
 		add_action( self::HEALTH_HOOK, [ self::class, 'check_health' ] );
 		add_action( 'upgrader_process_complete', [ self::class, 'after_update' ], 20, 0 );
 		// A changed backup schedule should reach the overview without waiting a day.
@@ -165,6 +177,46 @@ final class Reporter {
 			],
 			false
 		);
+	}
+
+	/**
+	 * The dashboard asks for the report now (for sites whose WP-Cron rarely
+	 * runs, or to see a change at once): POST /?rmd-ss-report=1 with the headers
+	 * X-RMD-Site, X-RMD-Timestamp, X-RMD-Nonce and X-RMD-Signature.
+	 *
+	 * Nothing of the request is used but these headers, and nothing happens
+	 * but the usual report to the address from wp-config.php. Without a valid
+	 * signature the request is ignored and WordPress goes on as for any other
+	 * request, so the site does not even tell that it would listen.
+	 */
+	public static function handle_request(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.NonceVerification.Missing -- Not a form: the request is authenticated by its signature.
+		if ( ! isset( $_GET[ self::REQUEST_ARG ] ) || 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			return;
+		}
+		// phpcs:enable
+		$key = self::key();
+		if ( null === $key ) {
+			return;
+		}
+		$headers = [];
+		foreach ( [ 'site', 'timestamp', 'nonce', 'signature' ] as $name ) {
+			$value            = $_SERVER[ 'HTTP_X_RMD_' . strtoupper( $name ) ] ?? null;
+			$headers[ $name ] = is_string( $value ) ? sanitize_text_field( wp_unslash( $value ) ) : null;
+		}
+		$now = time();
+		if ( ! Report::request_valid( $key, $headers, $now, (int) get_option( self::REQUEST_OPTION, 0 ) ) ) {
+			return;
+		}
+		// Stored before sending: the same request cannot start a second report.
+		update_option( self::REQUEST_OPTION, (int) $headers['timestamp'], false );
+
+		$status = self::send( Report::TRIGGER_MANUAL );
+		nocache_headers();
+		status_header( 200 );
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo Report::RESULT_OK === $status['result'] ? 'ok' : 'error';
+		exit;
 	}
 
 	/**
