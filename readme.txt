@@ -4,7 +4,7 @@ Tags: disable comments, xmlrpc, wp_head, dashboard, settings
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,9 @@ No. Notes (WordPress 6.9+) are stored as comments of the type "note"; they keep 
 Everything returns to the WordPress defaults. Comments deleted with the delete tool stay deleted.
 
 == Changelog ==
+
+= 0.12.0 =
+* Status report: the dashboard can ask the site to send its report now. The request is signed with the key of the site, carries no data and starts only the usual report.
 
 = 0.11.0 =
 * Status report: includes how the security recommendations of the overview tab are met (XML-RPC, application passwords, file editor, inactive plugins, generator tag, comments), so the dashboard can show them per site.

@@ -5,6 +5,8 @@ All notable changes to this plugin are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] – 2027-01-01
+
 ### Added
 
 - Status report: the dashboard can ask the site to send its report now, for sites whose WP-Cron rarely runs or to see a change at once. The request is signed with the key of the site, carries no data and starts only the usual report; requests without a valid, fresh signature are ignored.
