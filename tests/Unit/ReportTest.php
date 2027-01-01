@@ -313,6 +313,46 @@ final class ReportTest extends TestCase {
 		$this->assertNull( Report::payload( [], 1, 'cron' )['server']['certificate'] );
 	}
 
+	public function test_request_for_a_report_needs_a_fresh_signature_of_this_site(): void {
+		$key     = (array) Report::parse_key( self::KEY );
+		$now     = 1766650000;
+		$nonce   = str_repeat( 'a', 32 );
+		$headers = static function ( int $timestamp, ?string $secret = null, ?string $site = null ) use ( $key, $nonce ): array {
+			$site = $site ?? $key['site'];
+			return [
+				'site'      => $site,
+				'timestamp' => (string) $timestamp,
+				'nonce'     => $nonce,
+				'signature' => Report::sign_request( $secret ?? $key['secret'], $site, (string) $timestamp, $nonce ),
+			];
+		};
+
+		$this->assertSame(
+			hash_hmac( 'sha256', "rmd-trigger-v1\n0123456789abcdef\n1766650000\n" . $nonce, 'secret' ),
+			Report::sign_request( 'secret', '0123456789abcdef', '1766650000', $nonce )
+		);
+		$this->assertTrue( Report::request_valid( $key, $headers( $now ), $now, 0 ) );
+		$this->assertTrue( Report::request_valid( $key, $headers( $now - 200 ), $now, $now - 201 ) );
+
+		// Wrong key, another site, too old, ahead of the clock, sent again.
+		$this->assertFalse( Report::request_valid( $key, $headers( $now, str_repeat( 'B', 43 ) ), $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, $headers( $now, null, 'fedcba9876543210' ), $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, $headers( $now - 301 ), $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, $headers( $now + 301 ), $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, $headers( $now ), $now, $now ) );
+
+		// The signature of a report is not one of a request.
+		$report              = $headers( $now );
+		$report['signature'] = Report::sign( $key['secret'], $key['site'], (string) $now, $nonce, '' );
+		$this->assertFalse( Report::request_valid( $key, $report, $now, 0 ) );
+
+		$changed              = $headers( $now );
+		$changed['timestamp'] = (string) ( $now + 1 );
+		$this->assertFalse( Report::request_valid( $key, $changed, $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, [], $now, 0 ) );
+		$this->assertFalse( Report::request_valid( $key, [ 'signature' => [ 'x' ] ] + $headers( $now ), $now, 0 ) );
+	}
+
 	public function test_advice_carries_known_recommendations_without_texts(): void {
 		$items = Advice::items(
 			[

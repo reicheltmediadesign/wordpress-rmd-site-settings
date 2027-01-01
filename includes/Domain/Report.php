@@ -62,6 +62,9 @@ final class Report {
 
 	private const MESSAGE_MAX = 200;
 
+	/** Seconds a request for a report may be old (or ahead, for clocks that differ). */
+	public const REQUEST_TOLERANCE = 300;
+
 	/** Site Health results worth reporting; "good" ones are left out. */
 	private const HEALTH_STATUSES = [ 'critical', 'recommended' ];
 
@@ -115,6 +118,42 @@ final class Report {
 
 	public static function sign( string $secret, string $site, string $timestamp, string $nonce, string $body ): string {
 		return hash_hmac( 'sha256', implode( "\n", [ 'rmd-report-v1', $site, $timestamp, $nonce, hash( 'sha256', $body ) ] ), $secret );
+	}
+
+	/**
+	 * Signature of a request of the dashboard to send a report now. Another
+	 * prefix than sign(), so the signature of a report is never one of a request.
+	 */
+	public static function sign_request( string $secret, string $site, string $timestamp, string $nonce ): string {
+		return hash_hmac( 'sha256', implode( "\n", [ 'rmd-trigger-v1', $site, $timestamp, $nonce ] ), $secret );
+	}
+
+	/**
+	 * Whether a request to send a report now comes from the dashboard: signed
+	 * with the key of this site, recent, and newer than the last accepted one
+	 * (so a recorded request cannot be sent again).
+	 *
+	 * @param array{site: string, secret: string} $key     As returned by parse_key().
+	 * @param array<string, mixed>                $headers Keys site, timestamp, nonce, signature.
+	 * @param int                                 $last    Timestamp of the last accepted request.
+	 */
+	public static function request_valid( array $key, array $headers, int $now, int $last ): bool {
+		$site      = $headers['site'] ?? null;
+		$timestamp = $headers['timestamp'] ?? null;
+		$nonce     = $headers['nonce'] ?? null;
+		$signature = $headers['signature'] ?? null;
+		if ( ! is_string( $site ) || ! is_string( $timestamp ) || ! is_string( $nonce ) || ! is_string( $signature ) ) {
+			return false;
+		}
+		if ( 1 !== preg_match( '/^[1-9][0-9]{9,10}$/D', $timestamp ) || 1 !== preg_match( '/^[a-f0-9]{32}$/D', $nonce ) || 1 !== preg_match( '/^[a-f0-9]{64}$/D', $signature ) ) {
+			return false;
+		}
+		// Compared for every request, so the answer does not tell which part was wrong.
+		$valid = hash_equals( self::sign_request( $key['secret'], $key['site'], $timestamp, $nonce ), $signature );
+		if ( ! $valid || ! hash_equals( $key['site'], $site ) ) {
+			return false;
+		}
+		return abs( $now - (int) $timestamp ) <= self::REQUEST_TOLERANCE && (int) $timestamp > $last;
 	}
 
 	/**
